@@ -93,6 +93,7 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useRouter } from 'vue-router'
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
 import { useTeamStore } from '@/stores/team'
 import { useParallax3D } from '@/composables/useParallax3D'
@@ -104,6 +105,7 @@ import StageTelemetryBar from '@/components/team/StageTelemetryBar.vue'
 const heroRef = ref(null)
 const threeCanvasRef = ref(null)
 
+const router = useRouter()
 const teamStore = useTeamStore()
 const { teamMembers, activeSubHeadline } = storeToRefs(teamStore)
 
@@ -187,7 +189,10 @@ function onDragCancel() {
 
 function onMemberSelect(idx) {
   if (suppressNextClick) return
-  handleSelect(idx)
+  const member = teamMembers.value[idx]
+  if (member?.slug) {
+    router.push({ name: 'member-detail', params: { slug: member.slug } })
+  }
 }
 
 function handleKeydown(e) {

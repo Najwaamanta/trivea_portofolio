@@ -12,13 +12,38 @@
       <nav
         class="flex items-center gap-1 bg-[#0b1229]/90 border border-slate-800/90 rounded-full p-1 shadow-inner overflow-x-auto"
       >
+        <!-- Beranda Link -->
         <RouterLink
           to="/"
-          class="px-4 sm:px-5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap bg-gradient-to-r from-blue-600 via-indigo-600 to-pink-600 text-white shadow-md shadow-blue-600/30 transition"
+          :class="[
+            'px-4 sm:px-5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer',
+            !isAboutActive
+              ? 'bg-gradient-to-r from-blue-600 via-indigo-600 to-pink-600 text-white shadow-md shadow-blue-600/30'
+              : 'text-slate-300 border border-transparent hover:text-white hover:bg-gradient-to-r hover:from-blue-600/25 hover:via-indigo-600/25 hover:to-pink-600/25 hover:border-sky-400/30'
+          ]"
+          @click="scrollToTop"
         >
           <Compass class="w-3.5 h-3.5 shrink-0" /> Beranda
         </RouterLink>
 
+        <!-- Tentang Tim Anchor Navigation Link (Active & Clickable) -->
+        <a
+          href="#about"
+          :class="[
+            'group px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all duration-300 cursor-pointer select-none',
+            isAboutActive
+              ? 'bg-gradient-to-r from-blue-600 via-indigo-600 to-pink-600 text-white shadow-md shadow-blue-600/30'
+              : 'text-slate-300 border border-transparent hover:text-white hover:bg-gradient-to-r hover:from-blue-600/25 hover:via-indigo-600/25 hover:to-pink-600/25 hover:border-sky-400/30 hover:shadow-[0_0_18px_rgba(56,189,248,0.25)]'
+          ]"
+          @click="scrollToAbout"
+        >
+          <Users
+            class="w-3.5 h-3.5 shrink-0 text-slate-400 group-hover:text-sky-300 group-hover:scale-110 transition-all duration-300"
+          />
+          <span>Tentang Tim</span>
+        </a>
+
+        <!-- Upcoming Feature Preview Buttons (Portfolio & Kontak) -->
         <button
           v-for="item in previewNavItems"
           :key="item.label"
@@ -51,13 +76,83 @@
 </template>
 
 <script setup>
-import { RouterLink } from 'vue-router'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { useRouter, useRoute, RouterLink } from 'vue-router'
 import { Compass, Users, Briefcase, Mail } from 'lucide-vue-next'
 import BrandLogo from '@/components/ui/BrandLogo.vue'
 
+const router = useRouter()
+const route = useRoute()
+
+const isAboutActive = ref(false)
+
 const previewNavItems = [
-  { label: 'Tentang Tim', icon: Users },
   { label: 'Portfolio', icon: Briefcase },
   { label: 'Kontak', icon: Mail }
 ]
+
+function scrollToAbout(e) {
+  if (e) e.preventDefault()
+  
+  if (route.path !== '/' && route.path !== '/about') {
+    router.push({ path: '/', hash: '#about' })
+    return
+  }
+  
+  const el = document.getElementById('about')
+  if (el) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    window.history.pushState(null, '', '#about')
+    isAboutActive.value = true
+  } else {
+    router.push({ path: '/', hash: '#about' })
+  }
+}
+
+function scrollToTop(e) {
+  if (route.path === '/') {
+    if (e) e.preventDefault()
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.history.pushState(null, '', ' ')
+    isAboutActive.value = false
+  }
+}
+
+let observer = null
+
+onMounted(() => {
+  if (window.location.hash === '#about' || route.path === '/about') {
+    isAboutActive.value = true
+    setTimeout(() => {
+      const el = document.getElementById('about')
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 250)
+  }
+
+  const el = document.getElementById('about')
+  if (el && 'IntersectionObserver' in window) {
+    observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            isAboutActive.value = true
+          } else {
+            if (window.scrollY < 300) {
+              isAboutActive.value = false
+            }
+          }
+        })
+      },
+      { threshold: 0.2 }
+    )
+    observer.observe(el)
+  }
+})
+
+onBeforeUnmount(() => {
+  if (observer) {
+    observer.disconnect()
+    observer = null
+  }
+})
 </script>
