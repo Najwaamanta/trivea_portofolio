@@ -255,14 +255,14 @@
         >
           <div
             v-if="isContactModalOpen"
-            class="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+            class="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-hidden overscroll-none"
             role="dialog"
             aria-modal="true"
             aria-label="Modal Kontak Tim TRIVÉA"
             @click.self="closeContactModal"
           >
             <div
-              class="relative max-w-6xl w-full my-auto rounded-3xl bg-[#030612]/98 border border-slate-800/90 shadow-[0_20px_70px_rgba(0,0,0,0.9)] p-4 sm:p-8 max-h-[92vh] overflow-y-auto select-none"
+              class="relative max-w-6xl w-full rounded-3xl bg-[#030612]/98 border border-slate-800/90 shadow-[0_20px_70px_rgba(0,0,0,0.9)] p-4 sm:p-8 max-h-[92vh] overflow-y-auto overscroll-contain select-none"
               @click.stop
             >
               <button
@@ -575,6 +575,7 @@ import {
 } from 'lucide-vue-next'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import { useTeamStore } from '@/stores/team'
+import { useBodyScrollLock } from '@/composables/useBodyScrollLock'
 
 const route = useRoute()
 const teamStore = useTeamStore()
@@ -590,6 +591,8 @@ function getPhotoScaleClass(slug) {
 
 const isContactModalOpen = ref(false)
 const activeContactMember = ref(null)
+
+useBodyScrollLock(isContactModalOpen)
 
 function openContactModal(targetMember) {
   activeContactMember.value = targetMember || member.value
