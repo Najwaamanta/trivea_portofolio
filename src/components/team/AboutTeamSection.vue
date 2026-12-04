@@ -340,14 +340,14 @@
       >
         <div
           v-if="isMemberDetailOpen && detailMember"
-          class="fixed inset-0 z-[110] bg-black/88 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+          class="fixed inset-0 z-[110] bg-black/88 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-hidden overscroll-none"
           role="dialog"
           aria-modal="true"
           :aria-label="`Detail profil ${detailMember.name}`"
           @click.self="closeMemberDetail"
         >
           <div
-            class="relative max-w-4xl w-full my-auto rounded-3xl bg-[#030612]/98 border border-slate-800/90 shadow-[0_20px_70px_rgba(0,0,0,0.9)] overflow-hidden"
+            class="relative max-w-4xl w-full max-h-[90vh] rounded-3xl bg-[#030612]/98 border border-slate-800/90 shadow-[0_20px_70px_rgba(0,0,0,0.9)] overflow-y-auto lg:overflow-hidden overscroll-contain"
             @click.stop
           >
             <!-- Top gradient accent bar -->
@@ -416,7 +416,7 @@
               </div>
 
               <!-- RIGHT: Info Column -->
-              <div class="lg:col-span-3 p-6 sm:p-8 space-y-6 overflow-y-auto max-h-[80vh] lg:max-h-[80vh]">
+              <div class="lg:col-span-3 p-6 sm:p-8 space-y-6 lg:overflow-y-auto lg:max-h-[90vh] overscroll-contain">
                 <!-- Badges -->
                 <div class="flex flex-wrap items-center gap-2.5 pt-2">
                   <span class="px-3 py-1 rounded-full bg-slate-900/90 border border-sky-500/30 text-xs font-mono text-sky-300">
@@ -547,14 +547,14 @@
       >
         <div
           v-if="isContactModalOpen"
-          class="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+          class="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-hidden overscroll-none"
           role="dialog"
           aria-modal="true"
           aria-label="Modal Kontak Tim TRIVÉA"
           @click.self="closeContactModal"
         >
           <div
-            class="relative max-w-6xl w-full my-auto rounded-3xl bg-[#030612]/98 border border-slate-800/90 shadow-[0_20px_70px_rgba(0,0,0,0.9)] p-4 sm:p-8 max-h-[92vh] overflow-y-auto select-none"
+            class="relative max-w-6xl w-full rounded-3xl bg-[#030612]/98 border border-slate-800/90 shadow-[0_20px_70px_rgba(0,0,0,0.9)] p-4 sm:p-8 max-h-[92vh] overflow-y-auto overscroll-contain select-none"
             @click.stop
           >
             <!-- Close Button (X) at Top Right -->
@@ -851,7 +851,7 @@
       >
         <div
           v-if="isLightboxOpen && lightboxMember"
-          class="fixed inset-0 z-[100] bg-black/92 backdrop-blur-xl flex items-center justify-center p-3 sm:p-6"
+          class="fixed inset-0 z-[100] bg-black/92 backdrop-blur-xl flex items-center justify-center p-3 sm:p-6 overflow-hidden overscroll-none"
           tabindex="-1"
           role="dialog"
           aria-modal="true"
@@ -976,6 +976,7 @@ import {
   User
 } from 'lucide-vue-next'
 import { useTeamStore } from '@/stores/team'
+import { useBodyScrollLock } from '@/composables/useBodyScrollLock'
 
 const teamStore = useTeamStore()
 const { teamMembers, activeIndex } = storeToRefs(teamStore)
@@ -1082,6 +1083,8 @@ function closeContactModal() {
 // Member Detail Modal (klik foto → profil lengkap)
 const isMemberDetailOpen = ref(false)
 const detailMember = ref(null)
+
+useBodyScrollLock(() => isMemberDetailOpen.value || isContactModalOpen.value || isLightboxOpen.value)
 
 const detailMemberIdx = computed(() => {
   if (!detailMember.value) return 0

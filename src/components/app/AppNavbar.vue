@@ -4,7 +4,7 @@
       class="pointer-events-auto w-full max-w-6xl rounded-full dock-glass px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 shadow-[0_12px_45px_rgba(37,99,235,0.25),0_0_0_1px_rgba(56,189,248,0.22)] transition-all duration-300"
     >
       <!-- Brand Logo: TRIVÉA -->
-      <RouterLink to="/" class="shrink-0 focus:outline-none">
+      <RouterLink to="/" class="shrink-0 focus:outline-none" @click="scrollToTop">
         <BrandLogo :show-motto="false" />
       </RouterLink>
 
@@ -17,7 +17,7 @@
           to="/"
           :class="[
             'px-4 sm:px-5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer',
-            !isAboutActive
+            activeSection === 'home'
               ? 'bg-gradient-to-r from-blue-600 via-indigo-600 to-pink-600 text-white shadow-md shadow-blue-600/30'
               : 'text-slate-300 border border-transparent hover:text-white hover:bg-gradient-to-r hover:from-blue-600/25 hover:via-indigo-600/25 hover:to-pink-600/25 hover:border-sky-400/30'
           ]"
@@ -26,38 +26,62 @@
           <Compass class="w-3.5 h-3.5 shrink-0" /> Beranda
         </RouterLink>
 
-        <!-- Tentang Tim Anchor Navigation Link (Active & Clickable) -->
+        <!-- Tentang Tim Anchor Navigation Link -->
         <a
           href="#about"
           :class="[
             'group px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all duration-300 cursor-pointer select-none',
-            isAboutActive
+            activeSection === 'about'
               ? 'bg-gradient-to-r from-blue-600 via-indigo-600 to-pink-600 text-white shadow-md shadow-blue-600/30'
               : 'text-slate-300 border border-transparent hover:text-white hover:bg-gradient-to-r hover:from-blue-600/25 hover:via-indigo-600/25 hover:to-pink-600/25 hover:border-sky-400/30 hover:shadow-[0_0_18px_rgba(56,189,248,0.25)]'
           ]"
-          @click="scrollToAbout"
+          @click="scrollToSection('about', $event)"
         >
           <Users
-            class="w-3.5 h-3.5 shrink-0 text-slate-400 group-hover:text-sky-300 group-hover:scale-110 transition-all duration-300"
+            :class="[
+              'w-3.5 h-3.5 shrink-0 transition-all duration-300',
+              activeSection === 'about'
+                ? 'text-white'
+                : 'text-slate-400 group-hover:text-sky-300 group-hover:scale-110'
+            ]"
           />
           <span>Tentang Tim</span>
         </a>
 
-        <!-- Upcoming Feature Preview Buttons (Portfolio & Kontak) -->
+        <!-- Portfolio Anchor Navigation Link -->
+        <a
+          href="#portfolio"
+          :class="[
+            'group px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all duration-300 cursor-pointer select-none',
+            activeSection === 'portfolio'
+              ? 'bg-gradient-to-r from-blue-600 via-indigo-600 to-pink-600 text-white shadow-md shadow-blue-600/30'
+              : 'text-slate-300 border border-transparent hover:text-white hover:bg-gradient-to-r hover:from-blue-600/25 hover:via-indigo-600/25 hover:to-pink-600/25 hover:border-sky-400/30 hover:shadow-[0_0_18px_rgba(56,189,248,0.25)]'
+          ]"
+          @click="scrollToSection('portfolio', $event)"
+        >
+          <Briefcase
+            :class="[
+              'w-3.5 h-3.5 shrink-0 transition-all duration-300',
+              activeSection === 'portfolio'
+                ? 'text-white'
+                : 'text-slate-400 group-hover:text-sky-300 group-hover:scale-110'
+            ]"
+          />
+          <span>Portfolio</span>
+        </a>
+
+        <!-- Upcoming Feature Preview Button (Kontak) -->
         <button
-          v-for="item in previewNavItems"
-          :key="item.label"
           type="button"
           aria-disabled="true"
           tabindex="-1"
           class="group px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap text-slate-300 border border-transparent hover:text-white hover:bg-gradient-to-r hover:from-blue-600/25 hover:via-indigo-600/25 hover:to-pink-600/25 hover:border-sky-400/30 hover:shadow-[0_0_18px_rgba(56,189,248,0.25)] transition-all duration-300 cursor-not-allowed select-none"
           @click.prevent
         >
-          <component
-            :is="item.icon"
+          <Mail
             class="w-3.5 h-3.5 shrink-0 text-slate-400 group-hover:text-sky-300 group-hover:scale-110 transition-all duration-300"
           />
-          <span>{{ item.label }}</span>
+          <span>Kontak</span>
         </button>
       </nav>
 
@@ -76,7 +100,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute, RouterLink } from 'vue-router'
 import { Compass, Users, Briefcase, Mail } from 'lucide-vue-next'
 import BrandLogo from '@/components/ui/BrandLogo.vue'
@@ -84,28 +108,37 @@ import BrandLogo from '@/components/ui/BrandLogo.vue'
 const router = useRouter()
 const route = useRoute()
 
-const isAboutActive = ref(false)
+const activeSection = ref('home')
 
-const previewNavItems = [
-  { label: 'Portfolio', icon: Briefcase },
-  { label: 'Kontak', icon: Mail }
-]
+function syncRouteSection() {
+  if (route.path === '/about') {
+    activeSection.value = 'about'
+  } else if (route.path === '/portfolio') {
+    activeSection.value = 'portfolio'
+  } else if (route.hash === '#about') {
+    activeSection.value = 'about'
+  } else if (route.hash === '#portfolio') {
+    activeSection.value = 'portfolio'
+  } else {
+    activeSection.value = 'home'
+  }
+}
 
-function scrollToAbout(e) {
+function scrollToSection(sectionId, e) {
   if (e) e.preventDefault()
-  
-  if (route.path !== '/' && route.path !== '/about') {
-    router.push({ path: '/', hash: '#about' })
+
+  if (route.path !== '/') {
+    router.push({ path: '/', hash: `#${sectionId}` })
     return
   }
-  
-  const el = document.getElementById('about')
+
+  const el = document.getElementById(sectionId)
   if (el) {
     el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    window.history.pushState(null, '', '#about')
-    isAboutActive.value = true
+    window.history.pushState(null, '', `#${sectionId}`)
+    activeSection.value = sectionId
   } else {
-    router.push({ path: '/', hash: '#about' })
+    router.push({ path: '/', hash: `#${sectionId}` })
   }
 }
 
@@ -113,40 +146,64 @@ function scrollToTop(e) {
   if (route.path === '/') {
     if (e) e.preventDefault()
     window.scrollTo({ top: 0, behavior: 'smooth' })
-    window.history.pushState(null, '', ' ')
-    isAboutActive.value = false
+    window.history.pushState(null, '', '/')
+    activeSection.value = 'home'
   }
 }
 
 let observer = null
 
+function setupSectionObserver() {
+  if (observer) {
+    observer.disconnect()
+    observer = null
+  }
+  if (route.path !== '/' || !('IntersectionObserver' in window)) return
+
+  const sectionIds = ['home', 'about', 'portfolio']
+  const elements = sectionIds
+    .map((id) => document.getElementById(id))
+    .filter(Boolean)
+
+  if (!elements.length) return
+
+  observer = new IntersectionObserver(
+    (entries) => {
+      const visible = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((a, b) => b.intersectionRatio - a.intersectionRatio)
+
+      if (visible.length > 0) {
+        activeSection.value = visible[0].target.id
+      }
+    },
+    {
+      threshold: [0.15, 0.35, 0.55],
+      rootMargin: '-15% 0px -35% 0px'
+    }
+  )
+
+  elements.forEach((el) => observer.observe(el))
+}
+
+watch(
+  () => [route.path, route.hash],
+  () => {
+    syncRouteSection()
+    setTimeout(setupSectionObserver, 120)
+  }
+)
+
 onMounted(() => {
-  if (window.location.hash === '#about' || route.path === '/about') {
-    isAboutActive.value = true
+  syncRouteSection()
+  if (route.path === '/' && (route.hash === '#about' || route.hash === '#portfolio')) {
+    const targetId = route.hash.slice(1)
     setTimeout(() => {
-      const el = document.getElementById('about')
+      const el = document.getElementById(targetId)
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }, 250)
   }
-
-  const el = document.getElementById('about')
-  if (el && 'IntersectionObserver' in window) {
-    observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            isAboutActive.value = true
-          } else {
-            if (window.scrollY < 300) {
-              isAboutActive.value = false
-            }
-          }
-        })
-      },
-      { threshold: 0.2 }
-    )
-    observer.observe(el)
-  }
+  setupSectionObserver()
 })
 
 onBeforeUnmount(() => {
