@@ -255,14 +255,14 @@
         >
           <div
             v-if="isContactModalOpen"
-            class="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+            class="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-hidden overscroll-none"
             role="dialog"
             aria-modal="true"
             aria-label="Modal Kontak Tim TRIVÉA"
             @click.self="closeContactModal"
           >
             <div
-              class="relative max-w-6xl w-full my-auto rounded-3xl bg-[#030612]/98 border border-slate-800/90 shadow-[0_20px_70px_rgba(0,0,0,0.9)] p-4 sm:p-8 max-h-[92vh] overflow-y-auto select-none"
+              class="relative max-w-6xl w-full rounded-3xl bg-[#030612]/98 border border-slate-800/90 shadow-[0_20px_70px_rgba(0,0,0,0.9)] p-4 sm:p-8 max-h-[92vh] overflow-y-auto overscroll-contain select-none"
               @click.stop
             >
               <button
@@ -554,7 +554,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { useRoute, RouterLink } from 'vue-router'
+import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import {
   ArrowLeft,
@@ -575,9 +575,14 @@ import {
 } from 'lucide-vue-next'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import { useTeamStore } from '@/stores/team'
+import { useContactStore } from '@/stores/contact'
+import { useBodyScrollLock } from '@/composables/useBodyScrollLock'
+import { TEAM_EMAIL, openGmailCompose } from '@/composables/useGmailCompose'
 
 const route = useRoute()
+const router = useRouter()
 const teamStore = useTeamStore()
+const contactStore = useContactStore()
 const { teamMembers } = storeToRefs(teamStore)
 
 const member = computed(() => teamStore.getMemberBySlug(route.params.slug))
@@ -591,9 +596,14 @@ function getPhotoScaleClass(slug) {
 const isContactModalOpen = ref(false)
 const activeContactMember = ref(null)
 
+useBodyScrollLock(isContactModalOpen)
+
 function openContactModal(targetMember) {
-  activeContactMember.value = targetMember || member.value
-  isContactModalOpen.value = true
+  const target = targetMember || member.value
+  if (target) {
+    contactStore.selectSingleRecipient(target.slug || target.socials?.email)
+  }
+  router.push({ path: '/', hash: '#contact' })
 }
 
 function closeContactModal() {
@@ -652,14 +662,24 @@ const mockMessages = ref([
 
 function handleSubmitContactForm() {
   if (!contactForm.value.name || !contactForm.value.email || !contactForm.value.message) return
+  const target = activeContactMember.value || member.value
+  const targetEmail = target?.socials?.email || TEAM_EMAIL
+
+  openGmailCompose({
+    to: targetEmail,
+    name: contactForm.value.name.trim(),
+    email: contactForm.value.email.trim(),
+    subject: contactForm.value.subject,
+    message: contactForm.value.message.trim()
+  })
+
   mockMessages.value.unshift({
     id: Date.now(),
     name: contactForm.value.name,
     subject: contactForm.value.subject,
     message: contactForm.value.message
   })
-  const recipient = activeContactMember.value?.name || 'Tim TRIVÉA'
-  triggerToast(`Pesan berhasil dikirimkan kepada ${recipient}!`)
+  triggerToast(`Mengarahkan ke Gmail (${targetEmail})...`)
   contactForm.value = { name: '', email: '', subject: 'Pembuatan Web / Fullstack App', message: '' }
 }
 </script>

@@ -234,3 +234,14 @@ body {
   background: linear-gradient(180deg, #2563eb, #ec4899);
   border-radius: 9999px;
 }
+
+/* Keep dark cosmic background on browser autofilled inputs */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px #0b1126 inset !important;
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff;
+  transition: background-color 9999s ease-out 0s;
+}
