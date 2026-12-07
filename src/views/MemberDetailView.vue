@@ -554,7 +554,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { useRoute, RouterLink } from 'vue-router'
+import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import {
   ArrowLeft,
@@ -575,10 +575,14 @@ import {
 } from 'lucide-vue-next'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import { useTeamStore } from '@/stores/team'
+import { useContactStore } from '@/stores/contact'
 import { useBodyScrollLock } from '@/composables/useBodyScrollLock'
+import { TEAM_EMAIL, openGmailCompose } from '@/composables/useGmailCompose'
 
 const route = useRoute()
+const router = useRouter()
 const teamStore = useTeamStore()
+const contactStore = useContactStore()
 const { teamMembers } = storeToRefs(teamStore)
 
 const member = computed(() => teamStore.getMemberBySlug(route.params.slug))
@@ -595,8 +599,11 @@ const activeContactMember = ref(null)
 useBodyScrollLock(isContactModalOpen)
 
 function openContactModal(targetMember) {
-  activeContactMember.value = targetMember || member.value
-  isContactModalOpen.value = true
+  const target = targetMember || member.value
+  if (target) {
+    contactStore.selectSingleRecipient(target.slug || target.socials?.email)
+  }
+  router.push({ path: '/', hash: '#contact' })
 }
 
 function closeContactModal() {
@@ -655,14 +662,24 @@ const mockMessages = ref([
 
 function handleSubmitContactForm() {
   if (!contactForm.value.name || !contactForm.value.email || !contactForm.value.message) return
+  const target = activeContactMember.value || member.value
+  const targetEmail = target?.socials?.email || TEAM_EMAIL
+
+  openGmailCompose({
+    to: targetEmail,
+    name: contactForm.value.name.trim(),
+    email: contactForm.value.email.trim(),
+    subject: contactForm.value.subject,
+    message: contactForm.value.message.trim()
+  })
+
   mockMessages.value.unshift({
     id: Date.now(),
     name: contactForm.value.name,
     subject: contactForm.value.subject,
     message: contactForm.value.message
   })
-  const recipient = activeContactMember.value?.name || 'Tim TRIVÉA'
-  triggerToast(`Pesan berhasil dikirimkan kepada ${recipient}!`)
+  triggerToast(`Mengarahkan ke Gmail (${targetEmail})...`)
   contactForm.value = { name: '', email: '', subject: 'Pembuatan Web / Fullstack App', message: '' }
 }
 </script>

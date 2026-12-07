@@ -953,6 +953,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import {
   ChevronLeft,
@@ -976,9 +977,13 @@ import {
   User
 } from 'lucide-vue-next'
 import { useTeamStore } from '@/stores/team'
+import { useContactStore } from '@/stores/contact'
 import { useBodyScrollLock } from '@/composables/useBodyScrollLock'
+import { TEAM_EMAIL, openGmailCompose } from '@/composables/useGmailCompose'
 
+const router = useRouter()
 const teamStore = useTeamStore()
+const contactStore = useContactStore()
 const { teamMembers, activeIndex } = storeToRefs(teamStore)
 
 const selectedMemberIndex = ref(activeIndex.value ?? 0)
@@ -1071,8 +1076,18 @@ const isContactModalOpen = ref(false)
 const activeContactMember = ref(null)
 
 function openContactModal(member) {
-  activeContactMember.value = member || currentMember.value
-  isContactModalOpen.value = true
+  const target = member || currentMember.value
+  if (target) {
+    contactStore.selectSingleRecipient(target.slug || target.socials?.email)
+  }
+
+  const contactEl = document.getElementById('contact')
+  if (contactEl) {
+    contactEl.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    window.history.pushState(null, '', '#contact')
+  } else {
+    router.push({ path: '/', hash: '#contact' })
+  }
 }
 
 function closeContactModal() {
@@ -1172,7 +1187,17 @@ const mockMessages = ref([
 function handleSubmitContactForm() {
   if (!contactForm.value.name || !contactForm.value.email || !contactForm.value.message) return
 
-  const target = activeContactMember.value || currentMember.value
+  const target = activeContactMember.value
+  const targetEmail = target?.socials?.email || TEAM_EMAIL
+
+  openGmailCompose({
+    to: targetEmail,
+    name: contactForm.value.name.trim(),
+    email: contactForm.value.email.trim(),
+    subject: contactForm.value.subject,
+    message: contactForm.value.message.trim()
+  })
+
   mockMessages.value.unshift({
     id: Date.now(),
     name: contactForm.value.name,
@@ -1180,7 +1205,7 @@ function handleSubmitContactForm() {
     message: contactForm.value.message
   })
 
-  triggerToast(`Pesan berhasil dikirimkan kepada Tim TRIVÉA!`)
+  triggerToast(`Mengarahkan ke Gmail (${targetEmail})...`)
   contactForm.value = { name: '', email: '', subject: 'Pembuatan Web / Fullstack App', message: '' }
 }
 </script>

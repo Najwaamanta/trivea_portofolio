@@ -70,31 +70,38 @@
           <span>Portfolio</span>
         </a>
 
-        <!-- Upcoming Feature Preview Button (Kontak) -->
-        <button
-          type="button"
-          aria-disabled="true"
-          tabindex="-1"
-          class="group px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap text-slate-300 border border-transparent hover:text-white hover:bg-gradient-to-r hover:from-blue-600/25 hover:via-indigo-600/25 hover:to-pink-600/25 hover:border-sky-400/30 hover:shadow-[0_0_18px_rgba(56,189,248,0.25)] transition-all duration-300 cursor-not-allowed select-none"
-          @click.prevent
+        <!-- Kontak Anchor Navigation Link -->
+        <a
+          href="#contact"
+          :class="[
+            'group px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all duration-300 cursor-pointer select-none',
+            activeSection === 'contact'
+              ? 'bg-gradient-to-r from-blue-600 via-indigo-600 to-pink-600 text-white shadow-md shadow-blue-600/30'
+              : 'text-slate-300 border border-transparent hover:text-white hover:bg-gradient-to-r hover:from-blue-600/25 hover:via-indigo-600/25 hover:to-pink-600/25 hover:border-sky-400/30 hover:shadow-[0_0_18px_rgba(56,189,248,0.25)]'
+          ]"
+          @click="scrollToSection('contact', $event)"
         >
           <Mail
-            class="w-3.5 h-3.5 shrink-0 text-slate-400 group-hover:text-sky-300 group-hover:scale-110 transition-all duration-300"
+            :class="[
+              'w-3.5 h-3.5 shrink-0 transition-all duration-300',
+              activeSection === 'contact'
+                ? 'text-white'
+                : 'text-slate-400 group-hover:text-sky-300 group-hover:scale-110'
+            ]"
           />
           <span>Kontak</span>
-        </button>
+        </a>
       </nav>
 
-      <!-- Right CTA Button (Interactive Hover Only, Non-Clickable) -->
-      <button
-        type="button"
-        aria-disabled="true"
-        tabindex="-1"
-        class="hidden sm:inline-flex shrink-0 items-center justify-center px-5 py-2 rounded-full text-xs font-bold text-white whitespace-nowrap bg-gradient-to-r from-blue-600 via-indigo-500 to-pink-500 shadow-lg shadow-blue-600/25 hover:brightness-110 hover:scale-[1.03] hover:shadow-[0_0_24px_rgba(236,72,153,0.45)] transition-all duration-300 cursor-not-allowed select-none"
-        @click.prevent
+      <!-- Right CTA Button: Scroll Directly to Contact Section -->
+      <a
+        href="#contact"
+        class="hidden sm:inline-flex shrink-0 items-center justify-center gap-1 px-5 py-2 rounded-full text-xs font-bold text-white whitespace-nowrap bg-gradient-to-r from-blue-600 via-indigo-500 to-pink-500 shadow-lg shadow-blue-600/25 hover:brightness-110 hover:scale-[1.03] hover:shadow-[0_0_24px_rgba(236,72,153,0.45)] active:scale-95 transition-all duration-300 cursor-pointer select-none"
+        @click="scrollToSection('contact', $event)"
       >
-        Hubungi Kami
-      </button>
+        <span>Hubungi Kami</span>
+        <ArrowUpRight class="w-3.5 h-3.5" />
+      </a>
     </div>
   </header>
 </template>
@@ -102,7 +109,7 @@
 <script setup>
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute, RouterLink } from 'vue-router'
-import { Compass, Users, Briefcase, Mail } from 'lucide-vue-next'
+import { Compass, Users, Briefcase, Mail, ArrowUpRight } from 'lucide-vue-next'
 import BrandLogo from '@/components/ui/BrandLogo.vue'
 
 const router = useRouter()
@@ -115,10 +122,14 @@ function syncRouteSection() {
     activeSection.value = 'about'
   } else if (route.path === '/portfolio') {
     activeSection.value = 'portfolio'
+  } else if (route.path === '/contact') {
+    activeSection.value = 'contact'
   } else if (route.hash === '#about') {
     activeSection.value = 'about'
   } else if (route.hash === '#portfolio') {
     activeSection.value = 'portfolio'
+  } else if (route.hash === '#contact') {
+    activeSection.value = 'contact'
   } else {
     activeSection.value = 'home'
   }
@@ -160,7 +171,7 @@ function setupSectionObserver() {
   }
   if (route.path !== '/' || !('IntersectionObserver' in window)) return
 
-  const sectionIds = ['home', 'about', 'portfolio']
+  const sectionIds = ['home', 'about', 'portfolio', 'contact']
   const elements = sectionIds
     .map((id) => document.getElementById(id))
     .filter(Boolean)
@@ -196,7 +207,10 @@ watch(
 
 onMounted(() => {
   syncRouteSection()
-  if (route.path === '/' && (route.hash === '#about' || route.hash === '#portfolio')) {
+  if (
+    route.path === '/' &&
+    (route.hash === '#about' || route.hash === '#portfolio' || route.hash === '#contact')
+  ) {
     const targetId = route.hash.slice(1)
     setTimeout(() => {
       const el = document.getElementById(targetId)
