@@ -124,12 +124,12 @@
           </div>
         </div>
 
-        <!-- RIGHT COLUMN: Kirim Pesan ke Tim Form -->
-        <div class="lg:col-span-7">
+        <!-- RIGHT COLUMN: Kirim Pesan ke Tim Form + MockAPI Message History -->
+        <div class="lg:col-span-7 space-y-6">
           <form
             novalidate
             class="relative rounded-2xl bg-[#070b1d]/95 border border-slate-800/90 p-6 sm:p-8 shadow-2xl space-y-5"
-            @submit.prevent="handleSubmitToGmail"
+            @submit.prevent="handleSubmitMessage"
           >
             <!-- Cleanly Clipped Top Gradient Accent Line -->
             <div class="pointer-events-none absolute inset-0 rounded-2xl overflow-hidden">
@@ -143,7 +143,7 @@
                   Kirim Pesan ke Tim
                 </h3>
                 <p class="text-xs sm:text-sm text-slate-400 mt-1 leading-relaxed">
-                  Isi formulir di bawah ini dengan kebutuhan Anda. Kami siap merancang solusi digital terbaik.
+                  Pesan akan disimpan ke layanan MockAPI dan dapat dilanjutkan langsung melalui Gmail.
                 </p>
               </div>
               <span class="self-start inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-[10px] font-mono text-slate-400 whitespace-nowrap shrink-0">
@@ -302,7 +302,7 @@
               </div>
             </div>
 
-            <!-- Selected Recipient Email Chips (Clear Full Email Preview without Truncation) -->
+            <!-- Selected Recipient Email Chips -->
             <div v-if="selectedRecipients.length" class="flex flex-wrap items-center gap-2 -mt-1">
               <span
                 v-for="recipient in selectedRecipients"
@@ -392,42 +392,85 @@
               </p>
             </div>
 
-            <!-- Submit Button & Sent Confirmation -->
+            <!-- Submit Button, Error Feedback, & Sent Confirmation -->
             <div class="pt-2 space-y-3.5">
               <button
                 type="submit"
-                class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-500 to-pink-500 hover:brightness-110 active:scale-[0.99] text-white font-display font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 hover:shadow-[0_0_28px_rgba(236,72,153,0.4)] transition-all duration-300"
+                :disabled="isSubmitting"
+                class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-500 to-pink-500 hover:brightness-110 active:scale-[0.99] disabled:opacity-65 text-white font-display font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 hover:shadow-[0_0_28px_rgba(236,72,153,0.4)] transition-all duration-300"
               >
-                <Send class="w-4 h-4" />
+                <Loader2 v-if="isSubmitting" class="w-4 h-4 animate-spin" />
+                <Send v-else class="w-4 h-4" />
                 <span>
                   {{
-                    selectedRecipientIds.length > 0
-                      ? `Kirim Pesan via Gmail (${selectedRecipientIds.length} Penerima)`
-                      : 'Kirim Pesan via Gmail'
+                    isSubmitting
+                      ? 'Mengirim Pesan ke MockAPI...'
+                      : selectedRecipientIds.length > 0
+                        ? `Kirim Pesan (${selectedRecipientIds.length} Penerima)`
+                        : 'Kirim Pesan'
                   }}
                 </span>
               </button>
 
-              <!-- Direct Gmail Confirmation Banner -->
+              <!-- Submit Error Banner (NFR-06) -->
+              <div
+                v-if="submitError"
+                class="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/35 text-xs text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div class="flex items-start gap-2 min-w-0">
+                  <AlertCircle class="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                  <div class="space-y-0.5">
+                    <div class="font-semibold text-rose-100">Gagal mengirim pesan ke MockAPI</div>
+                    <div class="text-[11px] text-rose-200/85">{{ submitError }}</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    class="px-3 py-1.5 rounded-lg bg-rose-500/25 hover:bg-rose-500/35 border border-rose-400/40 text-white font-semibold transition"
+                    @click="handleSubmitMessage"
+                  >
+                    Coba Lagi
+                  </button>
+                  <a
+                    v-if="fallbackGmailUrl"
+                    :href="fallbackGmailUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sky-300 font-semibold transition"
+                  >
+                    Via Gmail ↗
+                  </a>
+                </div>
+              </div>
+
+              <!-- Success Confirmation Banner + Optional Gmail Follow-up -->
               <div
                 v-if="lastSentInfo"
                 class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div class="space-y-0.5 min-w-0">
-                  <div class="font-semibold text-emerald-100">
-                    Pesan untuk <span class="text-white">{{ lastSentInfo.recipients }}</span> telah diproses ke Gmail.
+                  <div class="font-semibold text-emerald-100 flex items-center gap-1.5">
+                    <CheckCircle2 class="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span>
+                      {{
+                        lastSentInfo.source === 'mockapi'
+                          ? `Tersimpan di MockAPI (#${lastSentInfo.id}) untuk ${lastSentInfo.recipients}.`
+                          : `Tersimpan lokal untuk ${lastSentInfo.recipients} (hubungkan MockAPI untuk simpan cloud).`
+                      }}
+                    </span>
                   </div>
-                  <div class="text-[11px] text-emerald-300/80 truncate">
+                  <div class="text-[11px] text-emerald-300/80 truncate pl-5">
                     Topik: {{ lastSentInfo.subject }}
                   </div>
                 </div>
                 <a
-                  :href="GMAIL_SENT_URL"
+                  :href="lastSentInfo.composeUrl"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="px-3.5 py-2 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/50 text-white font-semibold whitespace-nowrap transition shrink-0 text-center"
                 >
-                  Lihat Pesan di Gmail ↗
+                  Lanjut Kirim via Gmail ↗
                 </a>
               </div>
 
@@ -436,9 +479,122 @@
               </p>
             </div>
           </form>
+
+          <!-- Saved Messages History Card (GET /contacts from MockAPI) -->
+          <div class="rounded-2xl bg-[#070b1d]/95 border border-slate-800/90 p-5 sm:p-6 shadow-xl space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-sky-400 shrink-0">
+                  <Database class="w-4 h-4" />
+                </div>
+                <div>
+                  <h4 class="font-display font-bold text-sm text-white">
+                    Riwayat Pesan Tersimpan ({{ messages.length }})
+                  </h4>
+                  <div class="flex items-center gap-1.5 text-[10.5px] font-mono text-slate-400">
+                    <span
+                      :class="[
+                        'w-1.5 h-1.5 rounded-full',
+                        contactDataSource === 'mockapi' ? 'bg-emerald-400' : 'bg-amber-400'
+                      ]"
+                    ></span>
+                    <span>
+                      {{
+                        contactDataSource === 'mockapi'
+                          ? 'Tersinkron dengan MockAPI.io (/contacts)'
+                          : 'Mode Cadangan Lokal — Setup MockAPI untuk simpan ke server'
+                      }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  :disabled="isLoadingMessages"
+                  class="px-2.5 py-1.5 rounded-lg bg-[#0b1126] hover:bg-slate-800 border border-slate-800 text-[11px] font-mono text-slate-300 hover:text-white flex items-center gap-1.5 disabled:opacity-50 transition"
+                  title="Muat ulang pesan dari MockAPI"
+                  @click="contactStore.fetchMessages()"
+                >
+                  <RefreshCw :class="['w-3 h-3 text-sky-400', isLoadingMessages ? 'animate-spin' : '']" />
+                  <span>Sync</span>
+                </button>
+                <button
+                  type="button"
+                  class="px-2.5 py-1.5 rounded-lg bg-[#0b1126] hover:bg-slate-800 border border-slate-800 text-[11px] font-mono text-pink-300 hover:text-white transition"
+                  @click="isConfigModalOpen = true"
+                >
+                  Setup MockAPI
+                </button>
+              </div>
+            </div>
+
+            <!-- Fetch Error Notice -->
+            <div
+              v-if="fetchError"
+              class="p-3 rounded-xl bg-amber-500/10 border border-amber-400/30 text-[11px] text-amber-200 flex items-center gap-2"
+            >
+              <AlertCircle class="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span>{{ fetchError }}</span>
+            </div>
+
+            <!-- Loading state -->
+            <div v-if="isLoadingMessages" class="space-y-2.5 animate-pulse">
+              <div class="h-16 rounded-xl bg-slate-800/60"></div>
+              <div class="h-16 rounded-xl bg-slate-800/50"></div>
+            </div>
+
+            <!-- Messages list -->
+            <div v-else-if="messages.length" class="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+              <div
+                v-for="msg in messages"
+                :key="msg.id"
+                class="p-3.5 rounded-xl bg-[#0b1126] border border-slate-800/90 hover:border-slate-700 transition space-y-1.5"
+              >
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-xs font-bold text-white">{{ msg.name }}</span>
+                      <span class="px-2 py-0.5 rounded bg-blue-500/15 border border-sky-400/25 text-[10px] font-mono text-sky-300">
+                        {{ msg.subject }}
+                      </span>
+                    </div>
+                    <div class="text-[10px] font-mono text-slate-500 mt-0.5">
+                      Kepada: {{ msg.recipients?.length ? msg.recipients.join(', ') : 'Tim TRIVÉA' }}
+                      • {{ formatMessageTime(msg.createdAt) }}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    class="w-7 h-7 rounded-lg bg-slate-900 hover:bg-rose-500/20 border border-slate-800 hover:border-rose-500/40 text-slate-500 hover:text-rose-300 flex items-center justify-center shrink-0 transition"
+                    title="Hapus pesan"
+                    @click="contactStore.deleteMessage(msg.id)"
+                  >
+                    <Trash2 class="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <p class="text-xs text-slate-300 leading-relaxed">{{ msg.message }}</p>
+              </div>
+            </div>
+
+            <!-- Empty state -->
+            <div
+              v-else
+              class="p-5 rounded-xl bg-[#0b1126]/60 border border-dashed border-slate-800 text-center text-xs text-slate-400"
+            >
+              Belum ada pesan tersimpan. Kirim pesan pertama melalui formulir di atas untuk menguji integrasi MockAPI.
+            </div>
+          </div>
         </div>
       </div>
     </div>
+
+    <!-- Shared MockAPI Configuration Modal -->
+    <MockApiConfigModal
+      :open="isConfigModalOpen"
+      @close="isConfigModalOpen = false"
+    />
   </section>
 </template>
 
@@ -457,17 +613,32 @@ import {
   Copy,
   Check,
   X,
-  AlertCircle
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  Database,
+  RefreshCw,
+  Trash2
 } from 'lucide-vue-next'
 import {
   TEAM_RECIPIENTS,
-  buildGmailComposeUrl,
-  openGmailCompose
+  buildGmailComposeUrl
 } from '@/composables/useGmailCompose'
 import { useContactStore } from '@/stores/contact'
+import MockApiConfigModal from '@/components/ui/MockApiConfigModal.vue'
 
 const contactStore = useContactStore()
-const { selectedRecipientIds, isAllSelected, selectedRecipients } = storeToRefs(contactStore)
+const {
+  selectedRecipientIds,
+  isAllSelected,
+  selectedRecipients,
+  messages,
+  isLoadingMessages,
+  isSubmitting,
+  fetchError,
+  submitError,
+  contactDataSource
+} = storeToRefs(contactStore)
 
 const form = reactive({
   name: '',
@@ -482,14 +653,14 @@ const errors = reactive({
   message: ''
 })
 
-const GMAIL_SENT_URL = 'https://mail.google.com/mail/u/0/#sent'
-
 const nameInputRef = ref(null)
 const subjectInputRef = ref(null)
 const messageInputRef = ref(null)
 const isDropdownOpen = ref(false)
+const isConfigModalOpen = ref(false)
 const dropdownRef = ref(null)
 const lastSentInfo = ref(null)
+const fallbackGmailUrl = ref('')
 const copiedEmail = ref('')
 
 const recipientDropdownLabel = computed(() => {
@@ -533,6 +704,7 @@ function handleKeydown(e) {
 onMounted(() => {
   document.addEventListener('click', handleClickOutside)
   window.addEventListener('keydown', handleKeydown)
+  contactStore.fetchMessages()
 })
 
 onBeforeUnmount(() => {
@@ -575,24 +747,47 @@ function validateForm() {
   return true
 }
 
-function handleSubmitToGmail() {
+async function handleSubmitMessage() {
   if (!validateForm()) return
 
   isDropdownOpen.value = false
-  const targetEmails = selectedRecipients.value.map((r) => r.email)
+  lastSentInfo.value = null
 
-  const { url } = openGmailCompose({
+  const cleanName = form.name.trim()
+  const cleanSubject = form.subject.trim()
+  const cleanMessage = form.message.trim()
+  const currentRecipients = [...selectedRecipients.value]
+  const targetEmails = currentRecipients.map((r) => r.email)
+  const recipientNames = currentRecipients.map((r) => r.shortName)
+
+  const gmailUrl = buildGmailComposeUrl({
     to: targetEmails,
-    recipients: selectedRecipients.value,
-    name: form.name.trim(),
-    subject: form.subject.trim(),
-    message: form.message.trim()
+    recipients: currentRecipients,
+    name: cleanName,
+    subject: cleanSubject,
+    message: cleanMessage
+  })
+  fallbackGmailUrl.value = gmailUrl
+
+  const result = await contactStore.submitContactMessage({
+    name: cleanName,
+    recipients: recipientNames,
+    recipientEmails: targetEmails,
+    subject: cleanSubject,
+    message: cleanMessage,
+    channel: 'mockapi'
   })
 
+  if (!result.ok) {
+    return
+  }
+
   lastSentInfo.value = {
-    composeUrl: url,
-    recipients: selectedRecipients.value.map((r) => r.shortName).join(', '),
-    subject: form.subject.trim()
+    id: result.record.id,
+    source: result.source,
+    composeUrl: gmailUrl,
+    recipients: recipientNames.join(', '),
+    subject: cleanSubject
   }
 
   // Bersihkan seluruh input form agar tampilan kembali rapi
@@ -600,6 +795,19 @@ function handleSubmitToGmail() {
   form.subject = ''
   form.message = ''
   contactStore.clearRecipients()
+}
+
+function formatMessageTime(isoString) {
+  if (!isoString) return 'Baru saja'
+  const date = new Date(isoString)
+  if (Number.isNaN(date.getTime())) return 'Baru saja'
+  return new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(date)
 }
 
 function copyEmailAddress(email) {
