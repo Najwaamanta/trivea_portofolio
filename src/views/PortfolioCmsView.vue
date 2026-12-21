@@ -374,6 +374,12 @@
                     >
                       ID #{{ item.apiId }}
                     </span>
+                    <span
+                      v-if="item.fileUrl"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/15 border border-rose-400/35 text-[10px] font-mono text-rose-200"
+                    >
+                      <FileText class="w-3 h-3" /> PDF
+                    </span>
                   </div>
                   <p class="text-xs text-slate-400 truncate max-w-xl">
                     {{ item.subtitle || item.description }}
@@ -449,6 +455,12 @@
                       class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700/80 text-[10px] font-mono text-slate-400"
                     >
                       ID #{{ item.apiId }}
+                    </span>
+                    <span
+                      v-if="item.fileUrl"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/15 border border-rose-400/35 text-[10px] font-mono text-rose-200"
+                    >
+                      <FileText class="w-3 h-3" /> PDF
                     </span>
                   </div>
                   <p class="text-xs text-slate-400 truncate max-w-xl">
@@ -646,7 +658,8 @@ import {
   Lock,
   Unlock,
   Eye,
-  EyeOff
+  EyeOff,
+  FileText
 } from 'lucide-vue-next'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import CmsItemFormModal from '@/components/cms/CmsItemFormModal.vue'

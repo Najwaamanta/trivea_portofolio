@@ -211,14 +211,22 @@
                 </div>
               </div>
 
-              <!-- Direct Image Upload -->
+              <!-- Unified File Upload (Image or PDF) -->
               <div class="relative p-4 rounded-2xl bg-[#0b1126]/80 border border-slate-800/90 space-y-3">
-                <div class="flex items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                   <div class="text-[11px] font-mono uppercase tracking-wider text-sky-300">
-                    Gambar Preview Proyek
+                    File / Gambar Preview Proyek
                   </div>
-                  <span v-if="projectImageMeta" class="text-[10.5px] font-mono text-emerald-300 truncate max-w-[240px]">
-                    {{ projectImageMeta }}
+                  <span
+                    v-if="projectUploadMeta"
+                    :class="[
+                      'text-[10.5px] font-mono truncate max-w-[280px]',
+                      !projectPreviewSrc && projectPdfStorage === 'browser-local'
+                        ? 'text-amber-300'
+                        : 'text-emerald-300'
+                    ]"
+                  >
+                    {{ projectUploadMeta }}
                   </span>
                 </div>
 
@@ -227,7 +235,7 @@
                   ref="projectFileInputRef"
                   key="cms-project-file-input"
                   type="file"
-                  accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.jfif,.avif"
+                  accept="image/*,application/pdf,.jpg,.jpeg,.png,.webp,.gif,.bmp,.jfif,.avif,.pdf"
                   class="hidden"
                   @change="handleProjectFileChange"
                 />
@@ -239,7 +247,7 @@
                       for="cms-project-file-input"
                       :class="[
                         'w-full min-h-[124px] p-4 rounded-xl border border-dashed flex flex-col items-center justify-center gap-2 text-center transition select-none',
-                        isProcessingImage
+                        isProcessingImage || isProcessingPdf
                           ? 'opacity-60 pointer-events-none bg-[#070b1d] border-slate-700 text-slate-300'
                           : isDraggingImage
                             ? 'bg-sky-500/15 border-sky-400 text-white cursor-pointer'
@@ -250,62 +258,103 @@
                       @drop.prevent="handleProjectImageDrop"
                     >
                       <div class="w-10 h-10 rounded-xl bg-blue-500/15 border border-sky-400/30 flex items-center justify-center text-sky-300">
-                        <Loader2 v-if="isProcessingImage" class="w-5 h-5 animate-spin" />
+                        <Loader2 v-if="isProcessingImage || isProcessingPdf" class="w-5 h-5 animate-spin" />
                         <UploadCloud v-else class="w-5 h-5" />
                       </div>
                       <div class="space-y-0.5">
                         <div class="text-xs font-semibold text-white">
                           {{
-                            isProcessingImage
-                              ? 'Mengoptimalkan gambar...'
-                              : projectPreviewSrc
-                                ? 'Klik atau tarik gambar untuk mengganti'
-                                : 'Klik atau tarik gambar ke sini'
+                            isProcessingImage || isProcessingPdf
+                              ? 'Memproses file...'
+                              : projectPreviewSrc || projectForm.fileUrl
+                                ? 'Klik atau tarik file untuk mengganti'
+                                : 'Klik atau tarik gambar / PDF ke sini'
                           }}
                         </div>
                         <div class="text-[10.5px] text-slate-500">
-                          Format JPG, PNG, WebP, GIF, BMP • Otomatis dikompres
+                          Format JPG, PNG, WebP, atau PDF • Otomatis dioptimalkan
                         </div>
                       </div>
                     </label>
 
-                    <div v-if="projectPreviewSrc" class="flex items-center gap-2 mt-2.5">
+                    <div v-if="projectPreviewSrc || projectForm.fileUrl" class="flex flex-wrap items-center gap-2 mt-2.5">
                       <label
                         for="cms-project-file-input"
                         class="px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-sky-200 hover:text-white flex items-center gap-1.5 transition cursor-pointer"
                       >
                         <UploadCloud class="w-3.5 h-3.5" />
-                        <span>Ganti Gambar</span>
+                        <span>Ganti File</span>
                       </label>
+                      <button
+                        v-if="projectForm.fileUrl"
+                        type="button"
+                        class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-[11px] font-semibold text-rose-200 hover:text-white flex items-center gap-1.5 transition"
+                        @click="previewPdfFile(projectForm.fileUrl, projectForm.fileName || projectForm.title, 'project')"
+                      >
+                        <FileText class="w-3.5 h-3.5" />
+                        <span>Buka PDF ↗</span>
+                      </button>
                       <button
                         type="button"
                         class="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-[11px] font-semibold text-rose-300 hover:text-rose-100 flex items-center gap-1.5 transition"
-                        @click="clearProjectImage"
+                        @click="clearProjectUpload"
                       >
                         <Trash2 class="w-3.5 h-3.5" />
                         <span>Hapus</span>
                       </button>
                     </div>
 
-                    <p v-if="projectImageError" class="mt-2 flex items-start gap-1.5 text-[11px] text-rose-400">
+                    <p
+                      v-if="projectPdfStorage === 'browser-local' && projectForm.fileUrl"
+                      class="mt-2 text-[10.5px] text-amber-300/90 leading-relaxed"
+                    >
+                      PDF berukuran besar disimpan di browser ini (maks 10 MB) agar tidak melewati batas 100 KB MockAPI.
+                    </p>
+
+                    <p v-if="projectImageError || projectPdfError" class="mt-2 flex items-start gap-1.5 text-[11px] text-rose-400">
                       <AlertCircle class="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                      <span>{{ projectImageError }}</span>
+                      <span>{{ projectImageError || projectPdfError }}</span>
                     </p>
                   </div>
 
                   <!-- Live Preview Box -->
                   <div class="sm:col-span-5">
-                    <div class="h-[124px] rounded-xl bg-[#050918] border border-slate-800 overflow-hidden flex items-center justify-center">
+                    <div class="relative h-[124px] rounded-xl bg-[#050918] border border-slate-800 overflow-hidden flex items-center justify-center">
                       <img
                         v-if="projectPreviewSrc"
                         :src="projectPreviewSrc"
                         alt="Preview gambar proyek"
-                        class="w-full h-full object-cover object-top"
+                        :class="[
+                          'w-full h-full',
+                          projectForm.fileUrl ? 'object-contain bg-[#050918]' : 'object-cover object-top'
+                        ]"
                       />
+                      <div
+                        v-else-if="projectForm.fileUrl"
+                        class="flex flex-col items-center gap-1.5 px-3 text-center"
+                      >
+                        <div class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-400/35 flex items-center justify-center text-rose-300">
+                          <FileText class="w-5 h-5" />
+                        </div>
+                        <span class="text-[9.5px] font-mono uppercase tracking-wider text-rose-200">
+                          DOKUMEN PDF
+                        </span>
+                        <span class="text-[10px] text-slate-400 truncate max-w-[160px]">
+                          {{ projectForm.fileName || 'dokumen.pdf' }}
+                        </span>
+                      </div>
                       <div v-else class="flex flex-col items-center gap-1.5 text-slate-500 px-3 text-center">
                         <ImageIcon class="w-5 h-5 opacity-60" />
-                        <span class="text-[10px] font-mono">Belum ada gambar</span>
+                        <span class="text-[10px] font-mono">Belum ada file</span>
                       </div>
+
+                      <span
+                        v-if="projectPreviewSrc && projectForm.fileUrl"
+                        class="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600/90 border border-rose-300/40 text-[9px] font-mono font-bold text-white shadow"
+                      >
+                        <FileText class="w-2.5 h-2.5" />
+                        <span>PDF</span>
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -388,14 +437,20 @@
                   />
                 </div>
                 <div>
-                  <label class="block text-xs font-medium text-slate-300 mb-1.5">
+                  <label for="cms-cert-year" class="block text-xs font-medium text-slate-300 mb-1.5">
                     Tahun <span class="text-pink-400">*</span>
                   </label>
                   <input
+                    id="cms-cert-year"
                     v-model="certForm.year"
                     type="text"
+                    inputmode="numeric"
+                    pattern="[0-9]{4}"
+                    maxlength="4"
                     placeholder="2026"
                     class="w-full h-[42px] px-3.5 rounded-xl bg-[#0b1126] border border-slate-800 focus:border-pink-400/70 focus:outline-none text-xs font-mono text-white placeholder:text-slate-500"
+                    @keydown="handleYearKeydown"
+                    @input="handleYearInput"
                   />
                 </div>
               </div>
@@ -430,27 +485,14 @@
                 </div>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-xs font-medium text-slate-300 mb-1.5">Badge Highlight</label>
-                  <input
-                    v-model="certForm.highlight"
-                    type="text"
-                    placeholder="Contoh: KOMPETEN • Skema Analis Sistem"
-                    class="w-full h-[42px] px-3.5 rounded-xl bg-[#0b1126] border border-slate-800 focus:border-pink-400/70 focus:outline-none text-xs sm:text-sm text-white placeholder:text-slate-500"
-                  />
-                </div>
-                <div>
-                  <label class="block text-xs font-medium text-slate-300 mb-1.5">
-                    URL File PDF (opsional)
-                  </label>
-                  <input
-                    v-model="certForm.fileUrl"
-                    type="text"
-                    placeholder="/certificates/nama-file.pdf atau https://..."
-                    class="w-full h-[42px] px-3.5 rounded-xl bg-[#0b1126] border border-slate-800 focus:border-pink-400/70 focus:outline-none text-xs font-mono text-white placeholder:text-slate-500"
-                  />
-                </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1.5">Badge Highlight</label>
+                <input
+                  v-model="certForm.highlight"
+                  type="text"
+                  placeholder="Contoh: KOMPETEN • Skema Analis Sistem"
+                  class="w-full h-[42px] px-3.5 rounded-xl bg-[#0b1126] border border-slate-800 focus:border-pink-400/70 focus:outline-none text-xs sm:text-sm text-white placeholder:text-slate-500"
+                />
               </div>
 
               <div>
@@ -484,14 +526,22 @@
                 </div>
               </div>
 
-              <!-- Direct Certificate Image Upload -->
+              <!-- Unified File Upload (Image or PDF) -->
               <div class="relative p-4 rounded-2xl bg-[#0b1126]/80 border border-slate-800/90 space-y-3">
-                <div class="flex items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                   <div class="text-[11px] font-mono uppercase tracking-wider text-pink-300">
-                    Gambar Sertifikat
+                    File / Gambar Sertifikat
                   </div>
-                  <span v-if="certImageMeta" class="text-[10.5px] font-mono text-emerald-300 truncate max-w-[240px]">
-                    {{ certImageMeta }}
+                  <span
+                    v-if="certUploadMeta"
+                    :class="[
+                      'text-[10.5px] font-mono truncate max-w-[280px]',
+                      !certPreviewSrc && certPdfStorage === 'browser-local'
+                        ? 'text-amber-300'
+                        : 'text-emerald-300'
+                    ]"
+                  >
+                    {{ certUploadMeta }}
                   </span>
                 </div>
 
@@ -500,7 +550,7 @@
                   ref="certFileInputRef"
                   key="cms-cert-file-input"
                   type="file"
-                  accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.jfif,.avif"
+                  accept="image/*,application/pdf,.jpg,.jpeg,.png,.webp,.gif,.bmp,.jfif,.avif,.pdf"
                   class="hidden"
                   @change="handleCertFileChange"
                 />
@@ -512,7 +562,7 @@
                       for="cms-cert-file-input"
                       :class="[
                         'w-full min-h-[124px] p-4 rounded-xl border border-dashed flex flex-col items-center justify-center gap-2 text-center transition select-none',
-                        isProcessingImage
+                        isProcessingImage || isProcessingPdf
                           ? 'opacity-60 pointer-events-none bg-[#070b1d] border-slate-700 text-slate-300'
                           : isDraggingImage
                             ? 'bg-pink-500/15 border-pink-400 text-white cursor-pointer'
@@ -523,62 +573,100 @@
                       @drop.prevent="handleCertImageDrop"
                     >
                       <div class="w-10 h-10 rounded-xl bg-pink-500/15 border border-pink-400/30 flex items-center justify-center text-pink-300">
-                        <Loader2 v-if="isProcessingImage" class="w-5 h-5 animate-spin" />
+                        <Loader2 v-if="isProcessingImage || isProcessingPdf" class="w-5 h-5 animate-spin" />
                         <UploadCloud v-else class="w-5 h-5" />
                       </div>
                       <div class="space-y-0.5">
                         <div class="text-xs font-semibold text-white">
                           {{
-                            isProcessingImage
-                              ? 'Mengoptimalkan gambar...'
-                              : certPreviewSrc
-                                ? 'Klik atau tarik gambar untuk mengganti'
-                                : 'Klik atau tarik gambar sertifikat ke sini'
+                            isProcessingImage || isProcessingPdf
+                              ? 'Memproses file...'
+                              : certPreviewSrc || certForm.fileUrl
+                                ? 'Klik atau tarik file untuk mengganti'
+                                : 'Klik atau tarik gambar / PDF ke sini'
                           }}
                         </div>
                         <div class="text-[10.5px] text-slate-500">
-                          Format JPG, PNG, WebP, GIF, BMP • Otomatis dikompres
+                          Format JPG, PNG, WebP, atau PDF • Otomatis dioptimalkan
                         </div>
                       </div>
                     </label>
 
-                    <div v-if="certPreviewSrc" class="flex items-center gap-2 mt-2.5">
+                    <div v-if="certPreviewSrc || certForm.fileUrl" class="flex flex-wrap items-center gap-2 mt-2.5">
                       <label
                         for="cms-cert-file-input"
                         class="px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-pink-200 hover:text-white flex items-center gap-1.5 transition cursor-pointer"
                       >
                         <UploadCloud class="w-3.5 h-3.5" />
-                        <span>Ganti Gambar</span>
+                        <span>Ganti File</span>
                       </label>
+                      <button
+                        v-if="certForm.fileUrl"
+                        type="button"
+                        class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-[11px] font-semibold text-rose-200 hover:text-white flex items-center gap-1.5 transition"
+                        @click="previewPdfFile(certForm.fileUrl, certForm.fileName || certForm.title, 'certificate')"
+                      >
+                        <FileText class="w-3.5 h-3.5" />
+                        <span>Buka PDF ↗</span>
+                      </button>
                       <button
                         type="button"
                         class="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-[11px] font-semibold text-rose-300 hover:text-rose-100 flex items-center gap-1.5 transition"
-                        @click="clearCertImage"
+                        @click="clearCertUpload"
                       >
                         <Trash2 class="w-3.5 h-3.5" />
                         <span>Hapus</span>
                       </button>
                     </div>
 
-                    <p v-if="certImageError" class="mt-2 flex items-start gap-1.5 text-[11px] text-rose-400">
+                    <p
+                      v-if="certPdfStorage === 'browser-local' && certForm.fileUrl"
+                      class="mt-2 text-[10.5px] text-amber-300/90 leading-relaxed"
+                    >
+                      PDF berukuran besar disimpan di browser ini (maks 10 MB) agar tidak melewati batas 100 KB MockAPI.
+                    </p>
+
+                    <p v-if="certImageError || certPdfError" class="mt-2 flex items-start gap-1.5 text-[11px] text-rose-400">
                       <AlertCircle class="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                      <span>{{ certImageError }}</span>
+                      <span>{{ certImageError || certPdfError }}</span>
                     </p>
                   </div>
 
                   <!-- Live Preview Box -->
                   <div class="sm:col-span-5">
-                    <div class="h-[124px] rounded-xl bg-[#050918] border border-slate-800 overflow-hidden flex items-center justify-center">
+                    <div class="relative h-[124px] rounded-xl bg-[#050918] border border-slate-800 overflow-hidden flex items-center justify-center">
                       <img
                         v-if="certPreviewSrc"
                         :src="certPreviewSrc"
                         alt="Preview sertifikat"
                         class="w-full h-full object-contain bg-[#050918]"
                       />
+                      <div
+                        v-else-if="certForm.fileUrl"
+                        class="flex flex-col items-center gap-1.5 px-3 text-center"
+                      >
+                        <div class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-400/35 flex items-center justify-center text-rose-300">
+                          <FileText class="w-5 h-5" />
+                        </div>
+                        <span class="text-[9.5px] font-mono uppercase tracking-wider text-rose-200">
+                          DOKUMEN PDF
+                        </span>
+                        <span class="text-[10px] text-slate-400 truncate max-w-[160px]">
+                          {{ certForm.fileName || 'sertifikat.pdf' }}
+                        </span>
+                      </div>
                       <div v-else class="flex flex-col items-center gap-1.5 text-slate-500 px-3 text-center">
                         <ImageIcon class="w-5 h-5 opacity-60" />
-                        <span class="text-[10px] font-mono">Belum ada gambar</span>
+                        <span class="text-[10px] font-mono">Belum ada file</span>
                       </div>
+
+                      <span
+                        v-if="certPreviewSrc && certForm.fileUrl"
+                        class="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600/90 border border-rose-300/40 text-[9px] font-mono font-bold text-white shadow"
+                      >
+                        <FileText class="w-2.5 h-2.5" />
+                        <span>PDF</span>
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -736,12 +824,12 @@
               <button
                 type="submit"
                 form="cms-item-form"
-                :disabled="saving || isProcessingImage"
+                :disabled="saving || isProcessingImage || isProcessingPdf"
                 class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-500 to-pink-500 hover:brightness-110 disabled:opacity-60 text-xs font-bold text-white flex items-center gap-2 shadow-lg shadow-blue-600/25 transition"
               >
-                <Loader2 v-if="saving || isProcessingImage" class="w-4 h-4 animate-spin" />
+                <Loader2 v-if="saving || isProcessingImage || isProcessingPdf" class="w-4 h-4 animate-spin" />
                 <Save v-else class="w-4 h-4" />
-                <span>{{ saving ? 'Menyimpan...' : isProcessingImage ? 'Memproses Gambar...' : isEditMode ? 'Simpan Perubahan' : 'Publikasikan' }}</span>
+                <span>{{ saving ? 'Menyimpan...' : isProcessingImage ? 'Memproses Gambar...' : isProcessingPdf ? 'Memproses PDF...' : isEditMode ? 'Simpan Perubahan' : 'Publikasikan' }}</span>
               </button>
             </div>
           </div>
@@ -763,7 +851,8 @@ import {
   Trash2,
   ChevronDown,
   UploadCloud,
-  Image as ImageIcon
+  Image as ImageIcon,
+  FileText
 } from 'lucide-vue-next'
 import {
   PROJECT_IMAGE_MAP,
@@ -772,6 +861,17 @@ import {
 } from '@/data/portfolioSeed'
 import { useTeamStore } from '@/stores/team'
 import { useBodyScrollLock } from '@/composables/useBodyScrollLock'
+import {
+  MAX_INLINE_PDF_CHARS,
+  MAX_TOTAL_MOCKAPI_BYTES,
+  isSupportedPdfFile,
+  isPdfDataUrl,
+  isIndexedDbFileUrl,
+  getPdfStorageKind,
+  storePdfFile,
+  renderPdfCoverImage,
+  openPdfInNewTab
+} from '@/utils/fileStorage'
 
 const DEFAULT_PROJECT_CATEGORIES = [
   'Web App',
@@ -815,12 +915,24 @@ const formScrollRef = ref(null)
 const formError = ref('')
 const projectFileInputRef = ref(null)
 const certFileInputRef = ref(null)
+const projectPdfInputRef = ref(null)
+const certPdfInputRef = ref(null)
 const isDraggingImage = ref(false)
+const isDraggingPdf = ref(false)
 const isProcessingImage = ref(false)
+const isProcessingPdf = ref(false)
 const projectImageMeta = ref('')
 const certImageMeta = ref('')
 const projectImageError = ref('')
 const certImageError = ref('')
+const projectPdfMeta = ref('')
+const certPdfMeta = ref('')
+const projectPdfError = ref('')
+const certPdfError = ref('')
+const projectPdfStorage = ref('none')
+const certPdfStorage = ref('none')
+const projectPdfUrlInput = ref('')
+const certPdfUrlInput = ref('')
 
 const projectForm = reactive({
   title: '',
@@ -833,7 +945,9 @@ const projectForm = reactive({
   githubUrl: '',
   demoUrl: '',
   imageKey: '',
-  imageData: ''
+  imageData: '',
+  fileUrl: '',
+  fileName: ''
 })
 
 const projectCategoryOptions = computed(() => {
@@ -858,6 +972,7 @@ const certForm = reactive({
   description: '',
   tagsInput: '',
   fileUrl: '',
+  fileName: '',
   imageKey: '',
   imageData: ''
 })
@@ -918,6 +1033,28 @@ const certPreviewSrc = computed(() => {
   return ''
 })
 
+const projectUploadMeta = computed(() => {
+  if (projectImageMeta.value) return projectImageMeta.value
+  if (projectPdfMeta.value) return projectPdfMeta.value
+  return ''
+})
+
+const certUploadMeta = computed(() => {
+  if (certImageMeta.value) return certImageMeta.value
+  if (certPdfMeta.value) return certPdfMeta.value
+  return ''
+})
+
+function clearProjectUpload() {
+  clearProjectImage()
+  clearProjectPdf()
+}
+
+function clearCertUpload() {
+  clearCertImage()
+  clearCertPdf()
+}
+
 function clearCertImage() {
   certForm.imageData = ''
   certForm.imageKey = ''
@@ -936,6 +1073,181 @@ function clearProjectImage() {
   if (projectFileInputRef.value) {
     projectFileInputRef.value.value = ''
   }
+}
+
+function clearProjectPdf() {
+  projectForm.fileUrl = ''
+  projectForm.fileName = ''
+  projectPdfUrlInput.value = ''
+  projectPdfMeta.value = ''
+  projectPdfError.value = ''
+  projectPdfStorage.value = 'none'
+  if (projectPdfInputRef.value) {
+    projectPdfInputRef.value.value = ''
+  }
+}
+
+function clearCertPdf() {
+  certForm.fileUrl = ''
+  certForm.fileName = ''
+  certPdfUrlInput.value = ''
+  certPdfMeta.value = ''
+  certPdfError.value = ''
+  certPdfStorage.value = 'none'
+  if (certPdfInputRef.value) {
+    certPdfInputRef.value.value = ''
+  }
+}
+
+function handleProjectPdfUrlInput() {
+  const val = projectPdfUrlInput.value.trim()
+  projectPdfError.value = ''
+  projectForm.fileUrl = val
+  projectForm.fileName = val ? val.split('/').pop()?.split('?')[0] || 'dokumen.pdf' : ''
+  projectPdfStorage.value = val ? 'external-url' : 'none'
+  projectPdfMeta.value = val ? 'Link PDF eksternal' : ''
+}
+
+function handleCertPdfUrlInput() {
+  const val = certPdfUrlInput.value.trim()
+  certPdfError.value = ''
+  certForm.fileUrl = val
+  certForm.fileName = val ? val.split('/').pop()?.split('?')[0] || 'sertifikat.pdf' : ''
+  certPdfStorage.value = val ? 'external-url' : 'none'
+  certPdfMeta.value = val ? 'Link PDF eksternal' : ''
+}
+
+async function previewPdfFile(fileUrl, fileName, kind) {
+  const errRef = kind === 'project' ? projectPdfError : certPdfError
+  errRef.value = ''
+  const result = await openPdfInNewTab(fileUrl, fileName || 'dokumen.pdf')
+  if (!result.ok) {
+    errRef.value = result.error
+  }
+}
+
+async function processProjectPdfFile(file) {
+  if (!file) return
+  formError.value = ''
+  projectPdfError.value = ''
+  projectImageError.value = ''
+  isProcessingPdf.value = true
+
+  try {
+    // 1. Render halaman pertama PDF sebagai gambar cover (tersimpan ke MockAPI Cloud)
+    let coverResult = null
+    try {
+      coverResult = await renderPdfCoverImage(file, {
+        maxWidth: 900,
+        maxHeight: 680,
+        maxChars: 68000,
+        background: '#ffffff'
+      })
+      projectForm.imageData = coverResult.dataUrl
+      projectForm.imageKey = ''
+      projectImageMeta.value = ''
+    } catch {
+      projectForm.imageData = ''
+      projectForm.imageKey = ''
+    }
+
+    // 2. Simpan file PDF asli (inline di MockAPI jika kecil, atau IndexedDB browser bila besar)
+    const usedByImage = projectForm.imageData ? projectForm.imageData.length : 0
+    const availableForPdf = Math.min(
+      MAX_INLINE_PDF_CHARS,
+      Math.max(0, MAX_TOTAL_MOCKAPI_BYTES - usedByImage - 5000)
+    )
+    const saved = await storePdfFile(file, {
+      preferCloud: props.source === 'mockapi' || props.source === 'empty-remote',
+      availableChars: availableForPdf
+    })
+    projectForm.fileUrl = saved.fileUrl
+    projectForm.fileName = saved.fileName
+    projectPdfUrlInput.value = ''
+    projectPdfStorage.value = saved.storage
+    const pageInfo = coverResult?.pageCount ? ` • ${coverResult.pageCount} hal` : ''
+    projectPdfMeta.value = `${file.name}${pageInfo}${coverResult ? ' • Cover OK' : ''}`
+  } catch (err) {
+    projectPdfError.value = err?.message || 'Gagal mengunggah file PDF.'
+  } finally {
+    isProcessingPdf.value = false
+    if (projectPdfInputRef.value) {
+      projectPdfInputRef.value.value = ''
+    }
+  }
+}
+
+async function processCertPdfFile(file) {
+  if (!file) return
+  formError.value = ''
+  certPdfError.value = ''
+  certImageError.value = ''
+  isProcessingPdf.value = true
+
+  try {
+    // 1. Render halaman pertama PDF sebagai gambar cover (tersimpan ke MockAPI Cloud)
+    let coverResult = null
+    try {
+      coverResult = await renderPdfCoverImage(file, {
+        maxWidth: 900,
+        maxHeight: 680,
+        maxChars: 68000,
+        background: '#ffffff'
+      })
+      certForm.imageData = coverResult.dataUrl
+      certForm.imageKey = ''
+      certImageMeta.value = ''
+    } catch {
+      certForm.imageData = ''
+      certForm.imageKey = ''
+    }
+
+    // 2. Simpan file PDF asli (inline di MockAPI jika kecil, atau IndexedDB browser bila besar)
+    const usedByImage = certForm.imageData ? certForm.imageData.length : 0
+    const availableForPdf = Math.min(
+      MAX_INLINE_PDF_CHARS,
+      Math.max(0, MAX_TOTAL_MOCKAPI_BYTES - usedByImage - 5000)
+    )
+    const saved = await storePdfFile(file, {
+      preferCloud: props.source === 'mockapi' || props.source === 'empty-remote',
+      availableChars: availableForPdf
+    })
+    certForm.fileUrl = saved.fileUrl
+    certForm.fileName = saved.fileName
+    certPdfUrlInput.value = ''
+    certPdfStorage.value = saved.storage
+    const pageInfo = coverResult?.pageCount ? ` • ${coverResult.pageCount} hal` : ''
+    certPdfMeta.value = `${file.name}${pageInfo}${coverResult ? ' • Cover OK' : ''}`
+  } catch (err) {
+    certPdfError.value = err?.message || 'Gagal mengunggah file PDF.'
+  } finally {
+    isProcessingPdf.value = false
+    if (certPdfInputRef.value) {
+      certPdfInputRef.value.value = ''
+    }
+  }
+}
+
+function handleProjectPdfChange(event) {
+  const file = event.target?.files?.[0]
+  processProjectPdfFile(file)
+}
+
+function handleProjectPdfDrop(event) {
+  isDraggingPdf.value = false
+  const file = event.dataTransfer?.files?.[0]
+  processProjectPdfFile(file)
+}
+
+function handleCertPdfChange(event) {
+  const file = event.target?.files?.[0]
+  processCertPdfFile(file)
+}
+
+function handleCertPdfDrop(event) {
+  isDraggingPdf.value = false
+  const file = event.dataTransfer?.files?.[0]
+  processCertPdfFile(file)
 }
 
 function isSupportedImageFile(file) {
@@ -1039,8 +1351,18 @@ async function processProjectImageFile(file) {
   formError.value = ''
   projectImageError.value = ''
 
+  // Route PDF gracefully when selected/dropped in the unified uploader
+  if (isSupportedPdfFile(file)) {
+    projectForm.imageData = ''
+    projectForm.imageKey = ''
+    projectImageMeta.value = ''
+    await processProjectPdfFile(file)
+    if (projectFileInputRef.value) projectFileInputRef.value.value = ''
+    return
+  }
+
   if (!isSupportedImageFile(file)) {
-    projectImageError.value = 'Format tidak didukung. Pilih file gambar (JPG, PNG, WebP, GIF, BMP).'
+    projectImageError.value = 'Format tidak didukung. Pilih gambar (JPG, PNG, WebP) atau file PDF.'
     return
   }
   if (file.size > 15 * 1024 * 1024) {
@@ -1050,7 +1372,10 @@ async function processProjectImageFile(file) {
 
   isProcessingImage.value = true
   try {
-    const result = await compressImageFile(file, { maxChars: 82000, background: '#050918' })
+    // Switching from PDF back to a plain image clears any previous PDF attachment
+    clearProjectPdf()
+    const imageCap = Math.max(22000, Math.min(78000, MAX_TOTAL_MOCKAPI_BYTES - 5000))
+    const result = await compressImageFile(file, { maxChars: imageCap, background: '#050918' })
     projectForm.imageData = result.dataUrl
     projectForm.imageKey = ''
     projectImageMeta.value = `${file.name} • ~${result.sizeKb} KB`
@@ -1080,8 +1405,18 @@ async function processCertImageFile(file) {
   formError.value = ''
   certImageError.value = ''
 
+  // Route PDF gracefully when selected/dropped in the unified uploader
+  if (isSupportedPdfFile(file)) {
+    certForm.imageData = ''
+    certForm.imageKey = ''
+    certImageMeta.value = ''
+    await processCertPdfFile(file)
+    if (certFileInputRef.value) certFileInputRef.value.value = ''
+    return
+  }
+
   if (!isSupportedImageFile(file)) {
-    certImageError.value = 'Format tidak didukung. Pilih file gambar (JPG, PNG, WebP, GIF, BMP).'
+    certImageError.value = 'Format tidak didukung. Pilih gambar (JPG, PNG, WebP) atau file PDF.'
     return
   }
   if (file.size > 15 * 1024 * 1024) {
@@ -1091,7 +1426,10 @@ async function processCertImageFile(file) {
 
   isProcessingImage.value = true
   try {
-    const result = await compressImageFile(file, { maxChars: 82000, background: '#ffffff' })
+    // Switching from PDF back to a plain image clears any previous PDF attachment
+    clearCertPdf()
+    const imageCap = Math.max(22000, Math.min(78000, MAX_TOTAL_MOCKAPI_BYTES - 5000))
+    const result = await compressImageFile(file, { maxChars: imageCap, background: '#ffffff' })
     certForm.imageData = result.dataUrl
     certForm.imageKey = ''
     certImageMeta.value = `${file.name} • ~${result.sizeKb} KB`
@@ -1120,10 +1458,20 @@ function populateForms() {
   formError.value = ''
   projectImageError.value = ''
   certImageError.value = ''
+  projectPdfError.value = ''
+  certPdfError.value = ''
   isDraggingImage.value = false
+  isDraggingPdf.value = false
   isProcessingImage.value = false
+  isProcessingPdf.value = false
   projectImageMeta.value = ''
   certImageMeta.value = ''
+  projectPdfMeta.value = ''
+  certPdfMeta.value = ''
+  projectPdfStorage.value = 'none'
+  certPdfStorage.value = 'none'
+  projectPdfUrlInput.value = ''
+  certPdfUrlInput.value = ''
   if (formScrollRef.value) {
     formScrollRef.value.scrollTop = 0
   }
@@ -1143,10 +1491,23 @@ function populateForms() {
     projectForm.demoUrl = item?.demoUrl || ''
     projectForm.imageKey = item?.imageKey && PROJECT_IMAGE_MAP[item.imageKey] ? item.imageKey : ''
     projectForm.imageData = isExternalUrl(item?.image) ? item.image : ''
+    projectForm.fileUrl = item?.fileUrl || ''
+    projectForm.fileName = item?.fileName || ''
     if (projectForm.imageData) {
       projectImageMeta.value = 'Gambar tersimpan'
     } else if (projectForm.imageKey) {
       projectImageMeta.value = 'Gambar saat ini'
+    }
+    if (projectForm.fileUrl) {
+      projectPdfStorage.value = getPdfStorageKind(projectForm.fileUrl)
+      if (isPdfDataUrl(projectForm.fileUrl)) {
+        projectPdfMeta.value = 'Tersimpan di MockAPI Cloud'
+      } else if (isIndexedDbFileUrl(projectForm.fileUrl)) {
+        projectPdfMeta.value = 'Tersimpan di Browser Lokal'
+      } else {
+        projectPdfUrlInput.value = projectForm.fileUrl
+        projectPdfMeta.value = 'Link PDF eksternal'
+      }
     }
   } else if (props.type === 'certificate') {
     certForm.title = item?.title || ''
@@ -1156,18 +1517,32 @@ function populateForms() {
     certForm.recipientName = item?.recipientName || ''
     certForm.recipientBadge = item?.recipientBadge || '01'
     certForm.recipientNim = item?.recipientNim || ''
-    certForm.year = item?.year ? String(item.year) : String(new Date().getFullYear())
+    certForm.year = item?.year
+      ? String(item.year).replace(/\D/g, '').slice(0, 4)
+      : String(new Date().getFullYear())
     certForm.credentialCode = item?.credentialCode || ''
     certForm.highlight = item?.highlight || ''
     certForm.description = item?.description || ''
     certForm.tagsInput = Array.isArray(item?.tags) ? item.tags.join(', ') : ''
     certForm.fileUrl = item?.fileUrl || ''
+    certForm.fileName = item?.fileName || ''
     certForm.imageKey = item?.imageKey && CERTIFICATE_IMAGE_MAP[item.imageKey] ? item.imageKey : ''
     certForm.imageData = isExternalUrl(item?.image) ? item.image : ''
     if (certForm.imageData) {
       certImageMeta.value = 'Gambar tersimpan'
     } else if (certForm.imageKey) {
       certImageMeta.value = 'Gambar saat ini'
+    }
+    if (certForm.fileUrl) {
+      certPdfStorage.value = getPdfStorageKind(certForm.fileUrl)
+      if (isPdfDataUrl(certForm.fileUrl)) {
+        certPdfMeta.value = 'Tersimpan di MockAPI Cloud'
+      } else if (isIndexedDbFileUrl(certForm.fileUrl)) {
+        certPdfMeta.value = 'Tersimpan di Browser Lokal'
+      } else {
+        certPdfUrlInput.value = certForm.fileUrl
+        certPdfMeta.value = 'Link PDF eksternal'
+      }
     }
   } else {
     techForm.title = item?.title || ''
@@ -1196,6 +1571,34 @@ function toggleContributor(badge) {
     projectForm.contributors = projectForm.contributors.filter((b) => b !== badge)
   } else {
     projectForm.contributors = [...projectForm.contributors, badge].sort()
+  }
+}
+
+function handleYearKeydown(event) {
+  const allowedKeys = [
+    'Backspace',
+    'Delete',
+    'Tab',
+    'Enter',
+    'Escape',
+    'ArrowLeft',
+    'ArrowRight',
+    'ArrowUp',
+    'ArrowDown',
+    'Home',
+    'End'
+  ]
+  if (allowedKeys.includes(event.key) || event.ctrlKey || event.metaKey) return
+  if (!/^[0-9]$/.test(event.key)) {
+    event.preventDefault()
+  }
+}
+
+function handleYearInput(event) {
+  const digitsOnly = String(event.target?.value || '').replace(/\D/g, '').slice(0, 4)
+  certForm.year = digitsOnly
+  if (event.target && event.target.value !== digitsOnly) {
+    event.target.value = digitsOnly
   }
 }
 
@@ -1241,8 +1644,8 @@ function handleSubmit() {
       return
     }
 
-    if (isProcessingImage.value) {
-      showFormError('Tunggu proses kompresi gambar selesai terlebih dahulu.')
+    if (isProcessingImage.value || isProcessingPdf.value) {
+      showFormError('Tunggu proses upload file selesai terlebih dahulu.')
       return
     }
 
@@ -1258,7 +1661,9 @@ function handleSubmit() {
       demoUrl: projectForm.demoUrl.trim(),
       imageKey: projectForm.imageData ? '' : projectForm.imageKey || '',
       mockupType: projectForm.imageData ? 'custom' : projectForm.imageKey || 'custom',
-      image: projectForm.imageData || ''
+      image: projectForm.imageData || '',
+      fileUrl: projectForm.fileUrl.trim(),
+      fileName: projectForm.fileName.trim()
     })
     return
   }
@@ -1280,13 +1685,18 @@ function handleSubmit() {
       showFormError('Nama penerima sertifikat wajib diisi.')
       return
     }
-    if (!certForm.year.trim()) {
+    const cleanYear = certForm.year.replace(/\D/g, '').slice(0, 4)
+    if (!cleanYear) {
       showFormError('Tahun penerbitan wajib diisi.')
       return
     }
+    if (!/^\d{4}$/.test(cleanYear)) {
+      showFormError('Tahun penerbitan harus berupa 4 digit angka (contoh: 2026).')
+      return
+    }
 
-    if (isProcessingImage.value) {
-      showFormError('Tunggu proses kompresi gambar selesai terlebih dahulu.')
+    if (isProcessingImage.value || isProcessingPdf.value) {
+      showFormError('Tunggu proses upload file selesai terlebih dahulu.')
       return
     }
 
@@ -1298,12 +1708,13 @@ function handleSubmit() {
       recipientName: certForm.recipientName.trim(),
       recipientBadge: certForm.recipientBadge.trim() || '01',
       recipientNim: certForm.recipientNim.trim(),
-      year: certForm.year.trim(),
+      year: cleanYear,
       credentialCode: certForm.credentialCode.trim() || '-',
       highlight: certForm.highlight.trim() || 'Terverifikasi',
       description: certForm.description.trim(),
       tags: parsedCertTags.value,
       fileUrl: certForm.fileUrl.trim(),
+      fileName: certForm.fileName.trim(),
       imageKey: certForm.imageData ? '' : certForm.imageKey || '',
       image: certForm.imageData || ''
     })

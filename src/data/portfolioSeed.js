@@ -467,7 +467,9 @@ export function normalizeProject(raw) {
     demoUrl: merged.demoUrl || '',
     githubUrl: merged.githubUrl || '',
     mockupType: merged.mockupType || 'custom',
-    image: resolveProjectImage(merged)
+    image: resolveProjectImage(merged),
+    fileUrl: merged.fileUrl || '',
+    fileName: merged.fileName || ''
   }
 }
 
@@ -492,7 +494,8 @@ export function normalizeCertificate(raw) {
     description: merged.description || '',
     tags: toStringArray(merged.tags, []),
     image: resolveCertificateImage(merged),
-    fileUrl: merged.fileUrl || ''
+    fileUrl: merged.fileUrl || '',
+    fileName: merged.fileName || ''
   }
 }
 
@@ -532,7 +535,9 @@ export function toSerializableProject(project) {
     demoUrl: project.demoUrl || '',
     githubUrl: project.githubUrl || '',
     mockupType: project.mockupType || 'custom',
-    image: isExternalOrDataUrl(project.image) ? project.image : ''
+    image: isExternalOrDataUrl(project.image) ? project.image : '',
+    fileUrl: project.fileUrl || '',
+    fileName: project.fileName || ''
   }
 }
 
@@ -553,7 +558,8 @@ export function toSerializableCertificate(cert) {
     description: cert.description,
     tags: Array.isArray(cert.tags) ? cert.tags : [],
     image: isExternalOrDataUrl(cert.image) ? cert.image : '',
-    fileUrl: cert.fileUrl || ''
+    fileUrl: cert.fileUrl || '',
+    fileName: cert.fileName || ''
   }
 }
 
