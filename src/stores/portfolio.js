@@ -3,13 +3,21 @@ import { defineStore } from 'pinia'
 import {
   initialProjects,
   initialCertificates,
-  initialTechStackGroups
+  initialTechStackGroups,
+  normalizeProject,
+  normalizeCertificate,
+  normalizeTechStackGroup
 } from '@/data/portfolioSeed'
 import {
   isMockApiConfigured,
   fetchAllPortfolioFromApi,
-  seedPortfolioToApi
+  seedPortfolioToApi,
+  createPortfolioItemInApi,
+  updatePortfolioItemInApi,
+  deletePortfolioItemInApi
 } from '@/services/mockApi'
+
+const LOCAL_PORTFOLIO_KEY = 'trivea_portfolio_cms_local_v1'
 
 const DEFAULT_CERT_CATEGORIES = [
   'Pelatihan System Analyst',
@@ -18,19 +26,64 @@ const DEFAULT_CERT_CATEGORIES = [
   'Sertifikat Magang'
 ]
 
+function loadLocalPortfolio() {
+  try {
+    const raw = localStorage.getItem(LOCAL_PORTFOLIO_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (
+      Array.isArray(parsed?.projects) &&
+      Array.isArray(parsed?.certificates) &&
+      Array.isArray(parsed?.techStackGroups)
+    ) {
+      return {
+        projects: parsed.projects.map(normalizeProject),
+        certificates: parsed.certificates.map(normalizeCertificate),
+        techStackGroups: parsed.techStackGroups.map(normalizeTechStackGroup)
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null
+}
+
+function saveLocalPortfolio(projects, certificates, techStackGroups) {
+  try {
+    localStorage.setItem(
+      LOCAL_PORTFOLIO_KEY,
+      JSON.stringify({
+        projects,
+        certificates,
+        techStackGroups
+      })
+    )
+  } catch {
+    // ignore quota / private mode errors
+  }
+}
+
 export const usePortfolioStore = defineStore('portfolio', () => {
-  const projects = ref(structuredClone(initialProjects))
-  const certificates = ref(structuredClone(initialCertificates))
-  const techStackGroups = ref(structuredClone(initialTechStackGroups))
+  const savedLocal = loadLocalPortfolio()
+
+  const projects = ref(savedLocal ? savedLocal.projects : structuredClone(initialProjects))
+  const certificates = ref(
+    savedLocal ? savedLocal.certificates : structuredClone(initialCertificates)
+  )
+  const techStackGroups = ref(
+    savedLocal ? savedLocal.techStackGroups : structuredClone(initialTechStackGroups)
+  )
 
   const activeTab = ref('projects') // 'projects' | 'certificates' | 'techstack'
   const selectedProjectCategory = ref('Semua')
   const selectedCertCategory = ref('Semua')
   const selectedCertMember = ref('Semua')
 
-  // MockAPI sync states (FR-14 & NFR-06)
+  // MockAPI sync & CMS states (FR-14 & NFR-06)
   const isLoading = ref(false)
   const isSeeding = ref(false)
+  const isSaving = ref(false)
+  const isDeleting = ref(false)
   const apiError = ref('')
   const dataSource = ref('local') // 'mockapi' | 'local' | 'empty-remote'
   const lastSyncedAt = ref(null)
@@ -70,10 +123,47 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     })
   })
 
+  function getListRef(type) {
+    if (type === 'project') return projects
+    if (type === 'certificate') return certificates
+    return techStackGroups
+  }
+
+  function normalizeByType(type, payload) {
+    if (type === 'project') return normalizeProject(payload)
+    if (type === 'certificate') return normalizeCertificate(payload)
+    return normalizeTechStackGroup(payload)
+  }
+
+  function generateItemKey(type) {
+    const prefix = type === 'project' ? 'proj' : type === 'certificate' ? 'cert' : 'tech'
+    return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+  }
+
   function restoreLocalFallback() {
-    projects.value = structuredClone(initialProjects)
-    certificates.value = structuredClone(initialCertificates)
-    techStackGroups.value = structuredClone(initialTechStackGroups)
+    const local = loadLocalPortfolio()
+    projects.value = local ? local.projects : structuredClone(initialProjects)
+    certificates.value = local ? local.certificates : structuredClone(initialCertificates)
+    techStackGroups.value = local ? local.techStackGroups : structuredClone(initialTechStackGroups)
+  }
+
+  function persistLocalSnapshot() {
+    saveLocalPortfolio(projects.value, certificates.value, techStackGroups.value)
+  }
+
+  function ensureValidFilters() {
+    if (
+      selectedProjectCategory.value !== 'Semua' &&
+      !projectCategories.value.includes(selectedProjectCategory.value)
+    ) {
+      selectedProjectCategory.value = 'Semua'
+    }
+    if (
+      selectedCertCategory.value !== 'Semua' &&
+      !certificateCategories.value.includes(selectedCertCategory.value)
+    ) {
+      selectedCertCategory.value = 'Semua'
+    }
   }
 
   async function fetchPortfolioData({ force = false } = {}) {
@@ -110,20 +200,7 @@ export const usePortfolioStore = defineStore('portfolio', () => {
       dataSource.value = 'mockapi'
       lastSyncedAt.value = new Date().toISOString()
       hasFetched.value = true
-
-      // Reset filter if current category no longer exists in fetched data
-      if (
-        selectedProjectCategory.value !== 'Semua' &&
-        !projectCategories.value.includes(selectedProjectCategory.value)
-      ) {
-        selectedProjectCategory.value = 'Semua'
-      }
-      if (
-        selectedCertCategory.value !== 'Semua' &&
-        !certificateCategories.value.includes(selectedCertCategory.value)
-      ) {
-        selectedCertCategory.value = 'Semua'
-      }
+      ensureValidFilters()
 
       return { ok: true, source: 'mockapi', counts: result }
     } catch (err) {
@@ -159,6 +236,129 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     }
   }
 
+  async function createPortfolioItem(type, payload) {
+    isSaving.value = true
+    apiError.value = ''
+
+    const itemKey = payload.itemKey || generateItemKey(type)
+    const prepared = { ...payload, itemKey }
+
+    try {
+      if (isMockApiConfigured()) {
+        if (dataSource.value === 'local') {
+          throw new Error(
+            'Koneksi MockAPI sedang tidak aktif. Klik tombol Sync untuk menghubungkan ulang sebelum menyimpan ke server.'
+          )
+        }
+
+        const created = await createPortfolioItemInApi(type, prepared)
+
+        if (dataSource.value === 'empty-remote') {
+          await fetchPortfolioData({ force: true })
+        } else {
+          const listRef = getListRef(type)
+          listRef.value = [created, ...listRef.value]
+          lastSyncedAt.value = new Date().toISOString()
+        }
+
+        ensureValidFilters()
+        return { ok: true, source: 'mockapi', item: created }
+      }
+
+      const localItem = normalizeByType(type, { ...prepared, id: itemKey })
+      const listRef = getListRef(type)
+      listRef.value = [localItem, ...listRef.value]
+      persistLocalSnapshot()
+      ensureValidFilters()
+      return { ok: true, source: 'local', item: localItem }
+    } catch (err) {
+      const message = err?.message || 'Gagal menambahkan data baru.'
+      return { ok: false, error: message }
+    } finally {
+      isSaving.value = false
+    }
+  }
+
+  async function updatePortfolioItem(type, targetItem, payload) {
+    isSaving.value = true
+    apiError.value = ''
+
+    const listRef = getListRef(type)
+    const targetId = targetItem?.id
+    const targetApiId = targetItem?.apiId || targetItem?.id
+    const prepared = {
+      ...targetItem,
+      ...payload,
+      itemKey: payload.itemKey || targetItem?.itemKey || generateItemKey(type)
+    }
+
+    try {
+      if (isMockApiConfigured()) {
+        if (dataSource.value !== 'mockapi' || !targetItem?.apiId) {
+          throw new Error(
+            'Item ini belum tersinkron dengan MockAPI. Klik "Sync" atau jalankan "Isi Data Awal (Auto-Seed)" di Setup MockAPI terlebih dahulu.'
+          )
+        }
+
+        const updated = await updatePortfolioItemInApi(type, targetApiId, prepared)
+        listRef.value = listRef.value.map((item) =>
+          item.id === targetId || item.apiId === targetApiId ? updated : item
+        )
+        lastSyncedAt.value = new Date().toISOString()
+        ensureValidFilters()
+        return { ok: true, source: 'mockapi', item: updated }
+      }
+
+      const updatedLocal = normalizeByType(type, { ...prepared, id: targetId })
+      listRef.value = listRef.value.map((item) => (item.id === targetId ? updatedLocal : item))
+      persistLocalSnapshot()
+      ensureValidFilters()
+      return { ok: true, source: 'local', item: updatedLocal }
+    } catch (err) {
+      const message = err?.message || 'Gagal memperbarui data.'
+      return { ok: false, error: message }
+    } finally {
+      isSaving.value = false
+    }
+  }
+
+  async function deletePortfolioItem(type, targetItem) {
+    isDeleting.value = true
+    apiError.value = ''
+
+    const listRef = getListRef(type)
+    const targetId = targetItem?.id
+    const targetApiId = targetItem?.apiId || targetItem?.id
+
+    try {
+      if (isMockApiConfigured()) {
+        if (dataSource.value !== 'mockapi' || !targetItem?.apiId) {
+          throw new Error(
+            'Item ini belum tersinkron dengan MockAPI. Klik "Sync" atau jalankan "Isi Data Awal (Auto-Seed)" di Setup MockAPI terlebih dahulu.'
+          )
+        }
+
+        await deletePortfolioItemInApi(type, targetApiId)
+        listRef.value = listRef.value.filter(
+          (item) => item.id !== targetId && item.apiId !== targetApiId
+        )
+        lastSyncedAt.value = new Date().toISOString()
+        ensureValidFilters()
+        return { ok: true, source: 'mockapi' }
+      }
+
+      listRef.value = listRef.value.filter((item) => item.id !== targetId)
+      persistLocalSnapshot()
+      ensureValidFilters()
+      return { ok: true, source: 'local' }
+    } catch (err) {
+      const message = err?.message || 'Gagal menghapus data.'
+      return { ok: false, error: message }
+    } finally {
+      isDeleting.value = false
+    }
+  }
+
   return {
     projects,
     certificates,
@@ -174,11 +374,16 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     filteredCertificates,
     isLoading,
     isSeeding,
+    isSaving,
+    isDeleting,
     apiError,
     dataSource,
     lastSyncedAt,
     hasFetched,
     fetchPortfolioData,
-    seedToMockApi
+    seedToMockApi,
+    createPortfolioItem,
+    updatePortfolioItem,
+    deletePortfolioItem
   }
 })

@@ -378,6 +378,97 @@ export async function seedPortfolioToApi({
   return { created, skipped, total: recordsToSeed.length }
 }
 
+function getPortfolioTarget(type, endpoints) {
+  if (endpoints.mode === 'split') {
+    if (type === 'project') {
+      return {
+        url: endpoints.projectsUrl,
+        serialize: toSerializableProject,
+        normalize: normalizeProject
+      }
+    }
+    if (type === 'certificate') {
+      return {
+        url: endpoints.certificatesUrl,
+        serialize: toSerializableCertificate,
+        normalize: normalizeCertificate
+      }
+    }
+    return {
+      url: endpoints.techStacksUrl,
+      serialize: toSerializableTechStack,
+      normalize: normalizeTechStackGroup
+    }
+  }
+
+  return {
+    url: endpoints.portfolioUrl,
+    serialize: (item) => toUnifiedPortfolioRecord(type, item),
+    normalize:
+      type === 'project'
+        ? normalizeProject
+        : type === 'certificate'
+          ? normalizeCertificate
+          : normalizeTechStackGroup
+  }
+}
+
+export async function createPortfolioItemInApi(type, payload) {
+  const config = getMockApiConfig()
+  const endpoints = resolveEndpoints(config)
+  const target = getPortfolioTarget(type, endpoints)
+
+  if (!target.url) {
+    throw new Error(`Endpoint MockAPI untuk "${type}" belum dikonfigurasi.`)
+  }
+
+  const created = await requestJson(target.url, {
+    method: 'POST',
+    body: JSON.stringify(target.serialize(payload))
+  })
+
+  return target.normalize(created)
+}
+
+export async function updatePortfolioItemInApi(type, apiId, payload) {
+  const config = getMockApiConfig()
+  const endpoints = resolveEndpoints(config)
+  const target = getPortfolioTarget(type, endpoints)
+
+  if (!target.url) {
+    throw new Error(`Endpoint MockAPI untuk "${type}" belum dikonfigurasi.`)
+  }
+  if (!apiId) {
+    throw new Error('ID item MockAPI tidak ditemukan. Coba klik Sync terlebih dahulu.')
+  }
+
+  const updated = await requestJson(`${target.url}/${encodeURIComponent(apiId)}`, {
+    method: 'PUT',
+    body: JSON.stringify(target.serialize(payload))
+  })
+
+  return target.normalize(updated)
+}
+
+export async function deletePortfolioItemInApi(type, apiId) {
+  const config = getMockApiConfig()
+  const endpoints = resolveEndpoints(config)
+  const target = getPortfolioTarget(type, endpoints)
+
+  if (!target.url) {
+    throw new Error(`Endpoint MockAPI untuk "${type}" belum dikonfigurasi.`)
+  }
+  if (!apiId) {
+    throw new Error('ID item MockAPI tidak ditemukan. Coba klik Sync terlebih dahulu.')
+  }
+
+  await requestJson(`${target.url}/${encodeURIComponent(apiId)}`, {
+    method: 'DELETE'
+  })
+
+  return true
+}
+
 export async function fetchContactMessagesFromApi() {
   const config = getMockApiConfig()
   const endpoints = resolveEndpoints(config)
