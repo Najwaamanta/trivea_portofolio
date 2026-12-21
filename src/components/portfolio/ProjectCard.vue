@@ -10,6 +10,14 @@
         >
           {{ project.category }}
         </span>
+        <span
+          v-if="project.fileUrl"
+          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-mono font-semibold bg-rose-500/15 border border-rose-400/35 text-rose-200 shrink-0"
+          title="Dokumen PDF tersedia"
+        >
+          <FileText class="w-3 h-3" />
+          <span>PDF</span>
+        </span>
       </div>
 
       <!-- Project Screenshot Preview -->
@@ -93,7 +101,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { ArrowUpRight, Github, ExternalLink } from 'lucide-vue-next'
+import { ArrowUpRight, Github, ExternalLink, FileText } from 'lucide-vue-next'
 import ProjectMockupPreview from '@/components/portfolio/ProjectMockupPreview.vue'
 
 const props = defineProps({

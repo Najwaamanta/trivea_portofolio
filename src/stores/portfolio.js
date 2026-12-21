@@ -16,6 +16,7 @@ import {
   updatePortfolioItemInApi,
   deletePortfolioItemInApi
 } from '@/services/mockApi'
+import { deleteLocalPdf } from '@/utils/fileStorage'
 
 const LOCAL_PORTFOLIO_KEY = 'trivea_portfolio_cms_local_v1'
 
@@ -339,6 +340,9 @@ export const usePortfolioStore = defineStore('portfolio', () => {
         }
 
         await deletePortfolioItemInApi(type, targetApiId)
+        if (targetItem?.fileUrl) {
+          await deleteLocalPdf(targetItem.fileUrl)
+        }
         listRef.value = listRef.value.filter(
           (item) => item.id !== targetId && item.apiId !== targetApiId
         )
@@ -347,6 +351,9 @@ export const usePortfolioStore = defineStore('portfolio', () => {
         return { ok: true, source: 'mockapi' }
       }
 
+      if (targetItem?.fileUrl) {
+        await deleteLocalPdf(targetItem.fileUrl)
+      }
       listRef.value = listRef.value.filter((item) => item.id !== targetId)
       persistLocalSnapshot()
       ensureValidFilters()

@@ -10,6 +10,14 @@
         >
           {{ certificate.category }}
         </span>
+        <span
+          v-if="certificate.fileUrl"
+          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-mono font-semibold bg-rose-500/15 border border-rose-400/35 text-rose-200 shrink-0"
+          title="Dokumen PDF tersedia"
+        >
+          <FileText class="w-3 h-3" />
+          <span>PDF</span>
+        </span>
       </div>
 
       <!-- Certificate Image Preview (When File Image Available) -->
@@ -153,7 +161,7 @@
 </template>
 
 <script setup>
-import { Award, BadgeCheck, ArrowUpRight } from 'lucide-vue-next'
+import { Award, BadgeCheck, ArrowUpRight, FileText } from 'lucide-vue-next'
 
 defineProps({
   certificate: {
