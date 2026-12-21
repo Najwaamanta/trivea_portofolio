@@ -47,6 +47,36 @@ export const CERTIFICATE_IMAGE_MAP = {
   'cert-magang-aulia': auliaMagangImg
 }
 
+export const PROJECT_IMAGE_PRESETS = [
+  { key: '', label: 'Tanpa Preset (Kartu Default / URL)', preview: '' },
+  { key: 'sipedang', label: 'Preset: SIPEDANG', preview: sipedangImg },
+  { key: 'gwm', label: 'Preset: GWM (Water Monitor)', preview: gwmImg },
+  { key: 'clean-energy', label: 'Preset: Clean Energy Hub', preview: cleanEnergyImg },
+  { key: 'antelop', label: 'Preset: Antelop UI/UX', preview: antelopImg }
+]
+
+export const CERTIFICATE_IMAGE_PRESETS = [
+  { key: '', label: 'Tanpa Preset (Kartu Default / URL)', preview: '' },
+  { key: 'najwa-pelatihan', label: 'Preset: Pelatihan SA — Najwa', preview: najwaPelatihanImg },
+  { key: 'syepria-pelatihan', label: 'Preset: Pelatihan SA — Syepria', preview: syepriaPelatihanImg },
+  { key: 'aulia-pelatihan', label: 'Preset: Pelatihan SA — Aulia', preview: auliaPelatihanImg },
+  { key: 'najwa-asesmen', label: 'Preset: Asesmen SA — Najwa', preview: najwaAsesmenImg },
+  { key: 'syepria-asesmen', label: 'Preset: Asesmen SA — Syepria', preview: syepriaAsesmenImg },
+  { key: 'aulia-asesmen', label: 'Preset: Asesmen SA — Aulia', preview: auliaAsesmenImg },
+  { key: 'aulia-sap', label: 'Preset: SAP SCM500 — Aulia', preview: auliaSapImg },
+  { key: 'najwa-magang', label: 'Preset: Magang — Najwa', preview: najwaMagangImg },
+  { key: 'syepria-magang', label: 'Preset: Magang — Syepria', preview: syepriaMagangImg },
+  { key: 'aulia-magang', label: 'Preset: Magang — Aulia', preview: auliaMagangImg }
+]
+
+export const TECH_ACCENT_PRESETS = [
+  { value: 'from-sky-400 to-blue-500', label: 'Sky → Blue' },
+  { value: 'from-indigo-400 to-purple-500', label: 'Indigo → Purple' },
+  { value: 'from-pink-400 to-rose-500', label: 'Pink → Rose' },
+  { value: 'from-emerald-400 to-teal-500', label: 'Emerald → Teal' },
+  { value: 'from-amber-400 to-orange-500', label: 'Amber → Orange' }
+]
+
 export const initialProjects = [
   {
     id: 'proj-sipedang',
